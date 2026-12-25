@@ -75,7 +75,7 @@ impl Citizen {
         // Salience of the covered topic rises.
         self.salience[s.topic] = (self.salience[s.topic] + scale).min(3.0);
         // Government evaluation moves with the tone of the story.
-        self.trust_gov = (self.trust_gov + 0.018 * s.tone_gov * attention).clamp(0.0, 1.0);
+        self.trust_gov = (self.trust_gov + 0.005 * s.tone_gov * attention).clamp(0.0, 1.0);
         if s.tone_gov < -0.3 {
             self.anger = (self.anger + 0.010 * attention).clamp(0.0, 1.0);
         }
@@ -268,7 +268,15 @@ pub fn mean_metric(citizens: &[Citizen], f: impl Fn(&Citizen) -> f32) -> f32 {
     num / den.max(1e-9)
 }
 
+#[derive(Clone)]
+pub struct ReadingOutcome {
+    pub reads: Vec<f32>,
+    pub engagement: Vec<f32>,
+    pub audience: f32,
+}
+
 /// One day of reading, lived experience, conversation and appraisal.
+#[allow(clippy::too_many_arguments)]
 pub fn citizen_day(
     citizens: &mut [Citizen],
     stories: &[Story],
@@ -277,10 +285,14 @@ pub fn citizen_day(
     _day: u32,
     blank_notice: bool,
     rng: &mut Rng,
-) {
+) -> ReadingOutcome {
+    let mut reads = vec![0.0f32; stories.len()];
+    let mut engagement = vec![0.0f32; stories.len()];
+    let mut audience = 0.0f32;
     let n = citizens.len().max(1);
     for i in 0..citizens.len() {
         let talk = rng.chance(0.35);
+        audience += citizens[i].weight;
         let j = rng.below(n);
         let other = if talk && j != i {
             Some(citizens[j].clone())
@@ -296,26 +308,70 @@ pub fn citizen_day(
             3 => 1,
             _ => 1,
         };
-        let pool: &[Story] = if c.media == 4 && !extra.is_empty() {
-            extra
-        } else {
-            stories
-        };
+        let pool_is_stories = c.media != 4 || extra.is_empty();
+        let pool: &[Story] = if pool_is_stories { stories } else { extra };
         if !pool.is_empty() {
-            for k in 0..read_n {
-                // Front-page stories are read first; some random skipping.
-                let idx = (k + rng.below(pool.len().min(3).max(1))) % pool.len();
-                if rng.chance(0.72) {
-                    // Borrowing: Story is plain data, clone cheaply enough.
-                    let s = pool[idx].clone();
-                    c.apply_story(&s, rng);
+            let mut picked: Vec<usize> = Vec::new();
+            for _ in 0..read_n {
+                let mut weights = vec![0.0f32; pool.len()];
+                for (idx, s) in pool.iter().enumerate() {
+                    if picked.contains(&idx) {
+                        continue;
+                    }
+                    // Front page and the first inside pages attract more readers; topic
+                    // salience, emotional pull and media habit shape the rest.
+                    let pos_boost = if idx == 0 {
+                        1.35
+                    } else if idx < 3 {
+                        1.1
+                    } else {
+                        0.95
+                    };
+                    let interest = 0.35 + c.salience[s.topic % NISSUES];
+                    let mood_pull = if s.tone_gov < -0.3 {
+                        0.10 + 0.20 * c.anger + 0.15 * c.neuroticism
+                    } else if s.tone_gov > 0.2 {
+                        0.15 + 0.3 * c.hope
+                    } else {
+                        0.1
+                    };
+                    let world_pull = if s.section == "World" {
+                        0.35 * c.openness
+                    } else {
+                        0.0
+                    };
+                    weights[idx] = pos_boost * interest * (0.75 + mood_pull + world_pull);
+                }
+                let total: f32 = weights.iter().sum();
+                if total <= 1e-6 {
+                    break;
+                }
+                let idx = rng.weighted(&weights);
+                picked.push(idx);
+                let s = pool[idx].clone();
+                c.apply_story(&s, rng);
+                if pool_is_stories && idx < reads.len() {
+                    reads[idx] += c.weight;
+                    // Reader engagement: how well the story fits the citizen's interests
+                    // and mood. The editor model is trained on this signal.
+                    let tone_fit = if s.tone_gov < -0.3 {
+                        0.85 + 0.45 * c.anger
+                    } else if s.tone_gov > 0.2 {
+                        0.85 + 0.35 * c.hope
+                    } else {
+                        0.72
+                    };
+                    let fit = (0.35 + c.salience[s.topic % NISSUES])
+                        * tone_fit
+                        * (0.8 + 0.2 * c.openness);
+                    engagement[idx] += c.weight * fit;
                 }
             }
         }
         // Lived experience anchors opinion to the economy, with reversion to a baseline.
         let lived = economy_approval - 0.5;
         let baseline_trust = 0.38 + 0.20 * economy_approval;
-        c.trust_gov = (c.trust_gov + 0.02 * (baseline_trust - c.trust_gov)
+        c.trust_gov = (c.trust_gov + 0.03 * (baseline_trust - c.trust_gov)
             + 0.002 * lived)
             .clamp(0.0, 1.0);
         c.econ_perception = (c.econ_perception + 0.02 * (economy_approval - c.econ_perception))
@@ -352,6 +408,11 @@ pub fn citizen_day(
                 *s *= 22.0 / sum;
             }
         }
+    }
+    ReadingOutcome {
+        reads,
+        engagement,
+        audience,
     }
 }
 

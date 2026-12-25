@@ -55,12 +55,23 @@ Useful flags:
   agreement; Chamber and Senate votes; passed bills move the policy state.
 - **Economy:** growth, inflation, unemployment, debt and confidence responding to policy and
   approval, with feedback into citizens' trust.
-- **Newspaper and censorship:** story candidates from the economy, politics, campaigns,
-  scandals, a foreign wire and human-interest items; editor selection; government
-  suppression with visible blank columns; press-freedom and democracy indices.
+- **Headline corpus:** 10,000 headline lines in `data/headlines.tsv` (generate with
+  `civis gen-corpus`): 40 story arcs × 50 parallel "threads" × 5 development stages. Each
+  thread is coherent — a stage-0 story can be followed by stages 1–4 in later editions, so
+  news builds over time (e.g. a leak becomes a cover-up row, then an inquiry, then a
+  resignation). The corpus is state-independent and loaded at startup (`--corpus PATH`, or
+  the built-in generator as fallback).
+- **Self-trained editor model:** a small neural scorer (10 features → 32 → 16 → 1, trained
+  online with policy-gradient updates from reader engagement) picks five stories per day
+  from candidates drawn by topic salience, state fit, novelty and active threads. It learns
+  which topics, tones and continuations people actually read; updates are logged to
+  `editor_learning.jsonl`.
+- **Newspaper and censorship:** editor-selected editions with fuller article bodies, foreign
+  wire for foreign-media citizens, government suppression with visible blank columns,
+  press-freedom and democracy indices.
 - **Neural layer:** per-party focus-issue and tone policy networks (24→96→64→16/5, Adam,
-  policy-gradient REINFORCE) and six regional supervised forecast nets. All updates are
-  logged to `learning.jsonl`; every network is seeded from the run seed.
+  policy-gradient REINFORCE), the editor model and six regional supervised forecast nets.
+  All updates are logged; every network is seeded from the run seed.
 - **Determinism:** all random streams are derived from `(seed, subsystem, day)`; a replay of
   the same seed produces byte-identical journals (tested).
 

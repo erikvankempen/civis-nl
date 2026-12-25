@@ -73,12 +73,36 @@ impl Press {
             score(&candidates[*b], self.sensationalism, self.govt_bias)
                 .total_cmp(&score(&candidates[*a], self.sensationalism, self.govt_bias))
         });
-        let mut chosen: Vec<Story> = scored
+        let chosen: Vec<Story> = scored
             .iter()
             .take(5)
             .map(|i| candidates[*i].clone())
             .collect();
+        self.assemble_edition(
+            rng,
+            day,
+            chosen,
+            approval,
+            democracy,
+            press_freedom,
+            no_censor,
+            poll_line,
+        )
+    }
 
+    /// Lay out an already-chosen set of stories: censorship, blank note, edition text, business.
+    #[allow(clippy::too_many_arguments)]
+    pub fn assemble_edition(
+        &mut self,
+        rng: &mut Rng,
+        day: u32,
+        mut chosen: Vec<Story>,
+        approval: f32,
+        democracy: f32,
+        press_freedom: f32,
+        no_censor: bool,
+        poll_line: &str,
+    ) -> Edition {
         // Government pressure: high when approval is low, democracy is already weak, or
         // the government is hostile to the press.
         let pressure = 0.02

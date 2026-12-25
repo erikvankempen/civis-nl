@@ -1,22 +1,21 @@
 //! The Civis world: daily loop, campaigns, elections, policy, press and learning.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use crate::corpus::{self, Headline};
 use crate::economy::Economy;
+use crate::editor::{EditorNet, EDITOR_FEATURES};
 use crate::elections::{run_election, run_regional, seats_from_shares};
 use crate::government::{form_government, propose_bill, vote_chamber, vote_senate, Government};
 use crate::neural::{party_features, ForecastNet, PartyNets, TONES};
 use crate::parties::{default_parties, update_support, Party};
 use crate::people::{
-    citizen_day, generate_population, mean_metric, mean_trust, regional_shares, support_shares,
-    Citizen,
+    citizen_day, generate_population, mean_metric, mean_trust, support_shares, Citizen,
 };
-use crate::press::{
-    campaign_story, economy_story, foreign_story, government_story, human_story, scandal_story,
-    Edition, Press, Story,
-};
+use crate::press::{Edition, Press, Story};
 use crate::rng::Rng;
 use crate::world::{
     date_file, date_label, ISSUES, NPARTIES, NREGIONS, REGIONS, WEEKDAYS,
@@ -33,6 +32,7 @@ pub struct Config {
     pub no_censor: bool,
     pub freeze_nets: bool,
     pub learning_rate: f32,
+    pub corpus: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -47,8 +47,23 @@ impl Default for Config {
             no_censor: false,
             freeze_nets: false,
             learning_rate: 0.002,
+            corpus: None,
         }
     }
+}
+
+#[derive(Clone)]
+pub struct ActiveThread {
+    pub arc: String,
+    pub thread: u16,
+    pub stage: u8,
+    pub last_day: u32,
+}
+
+pub struct CandidateMeta {
+    pub story: Story,
+    pub headline_idx: Option<usize>,
+    pub feat: [f32; EDITOR_FEATURES],
 }
 
 pub struct Simulation {
@@ -90,6 +105,34 @@ pub struct Simulation {
     pub last_censored_today: u32,
     pub last_blank: bool,
     pub forecast_mse: f32,
+    pub corpus: Vec<Headline>,
+    pub headline_index: HashMap<(String, u16, u8), usize>,
+    pub starts_by_arc: HashMap<String, Vec<usize>>,
+    pub arc_order: Vec<String>,
+    pub editor: EditorNet,
+    pub active_threads: Vec<ActiveThread>,
+    pub coverage: [f32; 16],
+    pub editor_learning: Vec<String>,
+}
+
+fn section_static(s: &str) -> &'static str {
+    match s {
+        "Politics" => "Politics",
+        "Economy" => "Economy",
+        "Health" => "Health",
+        "Education" => "Education",
+        "Housing" => "Housing",
+        "Climate" => "Climate",
+        "Rural" => "Rural",
+        "World" => "World",
+        "Crime" => "Crime",
+        "Tech" => "Tech",
+        "Infrastructure" => "Infrastructure",
+        "Scandal" => "Scandal",
+        "Campaign" => "Campaign",
+        "Culture" => "Culture",
+        _ => "Society",
+    }
 }
 
 pub fn join_f32(xs: &[f32]) -> String {
@@ -143,6 +186,30 @@ impl Simulation {
             forecast_nets.push(ForecastNet::new(&mut rng.derive(3000 + r as u64)));
         }
         let first_election = cfg.first_election_day.max(1);
+        let corpus = match &cfg.corpus {
+            Some(p) => corpus::load_tsv(p)?,
+            None => {
+                let default_path = Path::new("data/headlines.tsv");
+                if default_path.exists() {
+                    corpus::load_tsv(default_path)?
+                } else {
+                    corpus::generate()
+                }
+            }
+        };
+        let mut headline_index: HashMap<(String, u16, u8), usize> = HashMap::new();
+        let mut starts_by_arc: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut arc_order: Vec<String> = Vec::new();
+        for (idx, h) in corpus.iter().enumerate() {
+            headline_index.insert((h.arc.clone(), h.thread, h.stage), idx);
+            if h.stage == 0 {
+                if !starts_by_arc.contains_key(&h.arc) {
+                    arc_order.push(h.arc.clone());
+                }
+                starts_by_arc.entry(h.arc.clone()).or_default().push(idx);
+            }
+        }
+        let editor = EditorNet::new(&mut rng.derive(555));
         Ok(Self {
             next_election_day: first_election,
             campaign_start: first_election.saturating_sub(45),
@@ -182,6 +249,14 @@ impl Simulation {
             last_censored_today: 0,
             last_blank: false,
             forecast_mse: 1.0,
+            corpus,
+            headline_index,
+            starts_by_arc,
+            arc_order,
+            editor,
+            active_threads: Vec::new(),
+            coverage: [0.0; 16],
+            editor_learning: Vec::new(),
         })
     }
 
@@ -272,6 +347,10 @@ impl Simulation {
         fs::write(self.cfg.out_dir.join("politics.jsonl"), self.politics_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("elections.jsonl"), self.elections_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("learning.jsonl"), self.learning_log.join("\n"))?;
+        fs::write(
+            self.cfg.out_dir.join("editor_learning.jsonl"),
+            self.editor_learning.join("\n"),
+        )?;
         let mut a = String::new();
         a.push_str("# The State of Civis — almanac\n\n");
         a.push_str(&format!(
@@ -282,7 +361,14 @@ impl Simulation {
         ));
         a.push_str(&format!("- Democracy Index: {:.1}\n- Press Freedom: {:.1}\n- Government approval: {:.1}%\n", self.democracy, self.press_freedom, self.current_approval()));
         a.push_str(&format!("- Elections held: {}\n- Bills passed: {} / failed: {}\n- Censored stories: {}\n", self.elections_run, self.bills_passed, self.bills_failed, self.total_censored));
-        a.push_str(&format!("- Gazette subscribers: {:.0}\n- Forecast net MSE: {:.5}\n\n", self.press.subscribers, self.forecast_mse));
+        a.push_str(&format!("- Gazette subscribers: {:.0}\n- Forecast net MSE: {:.5}\n", self.press.subscribers, self.forecast_mse));
+        a.push_str(&format!(
+            "- Headline corpus: {} lines; editor updates: {}; active threads: {}; editor total reward: {:.2}\n\n",
+            self.corpus.len(),
+            self.editor.updates,
+            self.active_threads.len(),
+            self.editor.total_reward
+        ));
         a.push_str("## Final party standings\n\n");
         for p in &self.parties {
             a.push_str(&format!(
@@ -418,8 +504,8 @@ impl Simulation {
             s.push_str("Government: caretaker / none.\n");
         }
         s.push_str(&format!(
-            "Democracy {:.1}, Press Freedom {:.1}. Poll: ",
-            self.democracy, self.press_freedom
+            "Democracy {:.1}, Press Freedom {:.1}. Corpus {} headlines; editor updates {}. Poll: ",
+            self.democracy, self.press_freedom, self.corpus.len(), self.editor.updates
         ));
         let mut order: Vec<usize> = (0..NPARTIES).collect();
         order.sort_by(|a, b| self.parties[*b].poll.total_cmp(&self.parties[*a].poll));
@@ -446,80 +532,346 @@ impl Simulation {
             .join(" · ")
     }
 
-    fn make_candidates(&mut self, day: u32, campaign: bool) -> (Vec<Story>, Vec<Story>, bool) {
+    fn topic_appetite(&self) -> [f32; 16] {
+        let mut out = [0.0f32; 16];
+        let mut den = 0.0f32;
+        for c in &self.citizens {
+            let w = c.weight;
+            den += w;
+            for t in 0..16 {
+                out[t] += w * c.salience[t];
+            }
+        }
+        for x in out.iter_mut() {
+            *x /= den.max(1e-6);
+        }
+        let avg = out.iter().sum::<f32>() / 16.0;
+        for x in out.iter_mut() {
+            *x = (*x / avg.max(1e-6)).clamp(0.2, 2.5);
+        }
+        out
+    }
+
+    fn cat_boost(&self, cat: &str, campaign: bool) -> f32 {
         let approval = self.current_approval();
-        let mut cands = Vec::new();
-        // Economy story.
-        cands.push(economy_story(
-            &mut self.rng.derive(4000 + day as u64),
-            self.economy.growth,
-            self.economy.inflation,
-            self.economy.unemployment,
-            approval,
-        ));
-        // Government story / pending stories.
-        let pending: Vec<Story> = self.pending_stories.drain(..).collect();
-        cands.extend(pending);
-        if let Some(g) = &self.govt {
-            let pm = g.pm_name.clone();
-            cands.push(government_story(
-                &mut self.rng.derive(4100 + day as u64),
-                day,
-                &pm,
-                approval,
-                self.bills_passed > 0,
-            ));
+        match cat {
+            "Campaign" => {
+                if campaign {
+                    2.2
+                } else {
+                    0.05
+                }
+            }
+            "Government" => {
+                if self.govt.is_some() {
+                    0.9 + (100.0 - approval) / 100.0
+                } else {
+                    0.4
+                }
+            }
+            "Scandal" => {
+                if self.govt.is_some() {
+                    0.35 + ((45.0 - approval).max(0.0) / 100.0)
+                        + ((70.0 - self.press_freedom).max(0.0) / 100.0)
+                } else {
+                    0.02
+                }
+            }
+            "Economy" => {
+                0.8 + ((self.economy.unemployment - 0.05).max(0.0) * 8.0)
+                    + ((self.economy.inflation - 0.025).max(0.0) * 8.0)
+                    + ((0.018 - self.economy.growth).max(0.0) * 30.0)
+            }
+            "Foreign" => 0.9,
+            "Crisis" => 0.9 + self.unrest * 0.8,
+            _ => 0.9,
         }
-        // Campaign stories.
-        if campaign {
-            let mut n = 1 + self.rng.derive(4200 + day as u64).below(2);
-            while n > 0 {
-                let p = self.rng.derive(4300 + day as u64 + n as u64).below(NPARTIES);
-                let focus = self.parties[p].campaign_focus % 16;
-                let tone = TONES[self.parties[p].campaign_tone % 5];
-                cands.push(campaign_story(
-                    &mut self.rng.derive(4400 + day as u64 + n as u64),
-                    self.parties[p].name,
-                    p,
-                    focus,
-                    tone,
-                    day,
+    }
+
+    fn headline_feature(
+        &self,
+        h: &Headline,
+        appetite: &[f32; 16],
+        campaign: bool,
+        special: bool,
+    ) -> [f32; EDITOR_FEATURES] {
+        let topic = h.topic.min(15);
+        let app = appetite[topic];
+        let boost = if special { 1.5 } else { self.cat_boost(&h.cat, campaign) };
+        let cont = if h.stage > 0 { 1.0 } else { 0.0 };
+        let novelty = 1.0 / (1.0 + self.coverage[topic]);
+        let sens = if h.section == "Scandal" || h.tone < -0.4 { 1.0 } else { 0.0 };
+        let reader = (app * 0.5 + 0.25 + if h.section == "Campaign" { 0.1 } else { 0.0 }).clamp(0.0, 1.5);
+        [
+            app,
+            h.tone,
+            h.weight,
+            cont,
+            novelty,
+            boost.min(3.0),
+            sens,
+            h.stage as f32 / 4.0,
+            if special { 1.0 } else { 0.0 },
+            reader,
+        ]
+    }
+
+    fn body_for_headline(&self, h: &Headline, _day: u32, rng: &mut Rng) -> String {
+        let approval = self.current_approval();
+        let econ_fact = format!(
+            "Official figures put growth at {:.1}%, inflation at {:.1}% and unemployment at {:.1}%.",
+            self.economy.growth * 100.0,
+            self.economy.inflation * 100.0,
+            self.economy.unemployment * 100.0
+        );
+        let mut bank: Vec<String> = Vec::new();
+        match h.section.as_str() {
+            "Economy" => {
+                bank.push(econ_fact.clone());
+                bank.push(format!(
+                    "The Statistics Office briefed ministers this morning: growth is running at {:.1}% while prices are rising at {:.1}%.",
+                    self.economy.growth * 100.0,
+                    self.economy.inflation * 100.0
                 ));
-                n -= 1;
+                bank.push(format!(
+                    "For an average household, the figures mean tighter budgets: unemployment stands at {:.1}% and real wages are lagging prices.",
+                    self.economy.unemployment * 100.0
+                ));
+            }
+            "Health" => {
+                bank.push("Health officials say waiting lists remain above the level ministers inherited, with staff shortages worst outside the capital.".to_string());
+                bank.push("Clinicians warn that emergency departments are treating patients in corridors during peak hours, while planned operations slip.".to_string());
+                bank.push("The health ministry says extra capacity is coming, but hospital boards say the shortages are in staff, not beds.".to_string());
+            }
+            "Housing" => {
+                bank.push("Housing groups say the squeeze is sharpest in the rental market, where asking rents are rising faster than wages.".to_string());
+                bank.push("Estate agents report bidding wars in the cities, while builders blame planning delays and the cost of materials.".to_string());
+                bank.push("Councils say temporary accommodation is full, and charities warn that eviction notices are on the rise.".to_string());
+            }
+            "Education" => {
+                bank.push("Head teachers say vacancies and repairs backlogs come up at every staff meeting.".to_string());
+                bank.push("Unions say class sizes are climbing fastest in schools serving the poorest districts.".to_string());
+                bank.push("Parents have collected a petition, arguing that the repairs cannot wait for the next budget.".to_string());
+            }
+            "Climate" => {
+                bank.push("Scientists warn that extreme weather is arriving earlier each year, putting flood defences and emergency plans under strain.".to_string());
+                bank.push("Local authorities say drainage and sea defences need investment now, not after the next storm.".to_string());
+                bank.push("Farmers and residents disagree about the cause, but both say the weather has become harder to predict.".to_string());
+            }
+            "Scandal" => {
+                bank.push("Documents seen by this newspaper raise fresh questions about who signed off the spending and who was told what.".to_string());
+                bank.push("The official account has shifted twice since the first receipts surfaced, and committee members want the papers released.".to_string());
+                bank.push("Opposition parties say the public has a right to know whether ministerial rules were followed.".to_string());
+            }
+            "Campaign" => {
+                bank.push("With the campaign in its final stretch, strategists on all sides are fighting for the same small group of undecided voters.".to_string());
+                bank.push("Party workers were out in force, and internal polling seen by this newspaper suggests the race is tighter than the public polls.".to_string());
+                bank.push("The issue has become a test of character as much as policy, with both camps claiming the momentum.".to_string());
+            }
+            "World" => {
+                bank.push("Diplomats in Crownburg say the government is watching the talks closely, aware that small open economies feel foreign shocks first.".to_string());
+                bank.push("The Union's briefing note warns member states to expect pressure on trade and energy prices.".to_string());
+                bank.push("Foreign ministry officials said they were in contact with allies, though details of the talks remain confidential.".to_string());
+            }
+            "Crime" => {
+                bank.push("Police figures and court lists point to mounting pressure on the justice system, with cases taking longer to clear.".to_string());
+                bank.push("Local residents say the visible presence on the street has fallen, even as recorded offences rise.".to_string());
+                bank.push("Magistrates warn that delays push defendants and witnesses out of the process before trials finish.".to_string());
+            }
+            "Tech" => {
+                bank.push("Security experts say public bodies are still catching up with threats that move faster than procurement rules.".to_string());
+                bank.push("The data protection office has asked for a full account of what was held and who had access.".to_string());
+                bank.push("Contractors say the systems are being patched, but admit that older records are harder to secure.".to_string());
+            }
+            "Infrastructure" => {
+                bank.push("Engineers warn that deferring maintenance now tends to raise the final bill later.".to_string());
+                bank.push("Commuters reported longer journeys again this morning, with the operator blaming staff shortages and aging rolling stock.".to_string());
+                bank.push("Local businesses say repeated disruption is costing them customers and staff.".to_string());
+            }
+            "Rural" => {
+                bank.push("Farmers say input costs and the weather leave little room for error this season.".to_string());
+                bank.push("Agricultural cooperatives warn that smaller holdings are being squeezed first.".to_string());
+                bank.push("Rural councillors say the village services that hold these communities together are thinning out.".to_string());
+            }
+            "Culture" => {
+                bank.push("For a small country, the result drew attention far beyond the stadium.".to_string());
+                bank.push("Supporters packed the streets, and the club said the win would help fund its youth academy.".to_string());
+                bank.push("Even rival fans admitted the occasion was special.".to_string());
+            }
+            _ => {
+                bank.push("The issue has moved to the centre of the political argument, with the government defending its record and opponents demanding a new plan.".to_string());
+                bank.push("Community groups say the practical effects are being felt long before the political argument is settled.".to_string());
+                bank.push("Officials insist the process is on track, though they decline to set a date for the next decision.".to_string());
             }
         }
-        // Scandal.
-        let mut scandal_today = false;
-        if self.govt.is_some() && self.rng.derive(4500 + day as u64).chance(0.035) {
-            let g = self.govt.as_ref().unwrap();
-            let p = g.coalition[self.rng.derive(4501 + day as u64).below(g.coalition.len())];
-            let minister = g
-                .ministers
-                .iter()
-                .find(|m| m.party == p)
-                .map(|m| m.name.clone())
-                .unwrap_or_else(|| self.parties[p].leader_name.to_string());
-            cands.push(scandal_story(
-                &mut self.rng.derive(4502 + day as u64),
-                p,
-                self.parties[p].name,
-                &minister,
-            ));
-            scandal_today = true;
-            if let Some(g) = self.govt.as_mut() {
-                g.scandals += 1;
+        let detail = &bank[rng.below(bank.len())];
+        // Tie the quote to a party named in the headline where possible.
+        let mut p = rng.below(NPARTIES);
+        for (i, abbr) in crate::world::PARTY_ABBR.iter().enumerate() {
+            if h.text.contains(abbr) {
+                p = i;
+                break;
             }
         }
-        // Foreign wire item every other day, collected in both the paper pool and the wire feed.
+        let leader = self.parties[p].leader_name;
+        let party = self.parties[p].abbr;
+        let quotes = [
+            format!(
+                "{} said ministers had \"lost control of the facts\" and called for a statement in the Chamber.",
+                leader
+            ),
+            format!(
+                "{} said the government was \"listening\" but insisted the plan was on track.",
+                leader
+            ),
+            format!(
+                "A spokesperson for {} said voters would not forgive delay, while ministers pointed to the wider picture.",
+                party
+            ),
+            format!(
+                "{} accused the government of \"governing by press release\" and promised to put the issue to a vote.",
+                leader
+            ),
+        ];
+        let quote = &quotes[rng.below(quotes.len())];
+        let consequences = [
+            "Officials said a further announcement is expected within days.",
+            "The next test will come at the weekly cabinet meeting.",
+            "Opposition parties are preparing amendments and a committee request.",
+            "Both sides privately concede the issue will dominate the next week of politics.",
+        ];
+        let consequence = consequences[rng.below(consequences.len())];
+        format!(
+            "{} {} {} Government approval stands at {:.0}%.",
+            detail, quote, consequence, approval
+        )
+    }
+
+    fn corpus_story(&self, h: &Headline, day: u32, rng: &mut Rng) -> Story {
+        Story {
+            topic: h.topic.min(15),
+            section: section_static(&h.section),
+            headline: h.text.clone(),
+            body: self.body_for_headline(h, day, rng),
+            tone_gov: h.tone,
+            target_party: if h.target_party >= 0 {
+                Some(h.target_party as usize)
+            } else {
+                None
+            },
+            tone_target: if h.target_party >= 0 { h.tone * 0.3 } else { 0.0 },
+            weight: h.weight,
+            sensitive: h.cat == "Scandal" || h.tone < -0.5,
+        }
+    }
+
+    fn make_candidates(&mut self, day: u32, campaign: bool) -> (Vec<CandidateMeta>, Vec<Story>) {
+        let appetite = self.topic_appetite();
+        let mut cands: Vec<CandidateMeta> = Vec::new();
+        let rng = self.rng.derive(4700 + day as u64);
+        let mut rng = rng.clone();
+
+        // 1. Continuations of active threads.
+        let active = self.active_threads.clone();
+        let mut keep_active = Vec::new();
+        for a in active {
+            if a.stage < 4 && day.saturating_sub(a.last_day) <= 12 {
+                if let Some(&idx) = self
+                    .headline_index
+                    .get(&(a.arc.clone(), a.thread, a.stage + 1))
+                {
+                    let h = self.corpus[idx].clone();
+                    let feat = self.headline_feature(&h, &appetite, campaign, false);
+                    let story = self.corpus_story(&h, day, &mut rng);
+                    cands.push(CandidateMeta {
+                        story,
+                        headline_idx: Some(idx),
+                        feat,
+                    });
+                }
+                keep_active.push(a);
+            }
+        }
+        self.active_threads = keep_active;
+
+        // 2. New starts: at most one per topic per day; scandals are occasional,
+        // campaign stories only run during a campaign.
+        let arc_order = self.arc_order.clone();
+        let mut used_topics = [false; 16];
+        for arc in &arc_order {
+            let Some(starts) = self.starts_by_arc.get(arc) else { continue };
+            if starts.is_empty() {
+                continue;
+            }
+            let sample = self.corpus[starts[0]].clone();
+            if sample.cat == "Campaign" && !campaign {
+                continue;
+            }
+            if sample.cat == "Scandal" {
+                let p = if self.current_approval() < 40.0 { 0.5 } else { 0.3 };
+                if !rng.chance(p) {
+                    continue;
+                }
+            }
+            let topic = sample.topic.min(15);
+            if used_topics[topic] {
+                continue;
+            }
+            let n = 1;
+            let _ = n;
+            let idx = starts[rng.below(starts.len())];
+            if cands.iter().any(|c| c.headline_idx == Some(idx)) {
+                continue;
+            }
+            used_topics[topic] = true;
+            let h = self.corpus[idx].clone();
+            let feat = self.headline_feature(&h, &appetite, campaign, false);
+            let story = self.corpus_story(&h, day, &mut rng);
+            cands.push(CandidateMeta {
+                story,
+                headline_idx: Some(idx),
+                feat,
+            });
+        }
+
+        // 3. Special happened-events from the world (bills, elections, midterms).
+        let pending: Vec<Story> = self.pending_stories.drain(..).collect();
+        for story in pending {
+            let tone = story.tone_gov;
+            let weight = story.weight;
+            let sens = if story.section == "Scandal" || story.tone_gov < -0.4 { 1.0 } else { 0.0 };
+            let feat = [
+                0.8,
+                tone,
+                weight,
+                0.0,
+                1.0,
+                1.8,
+                sens,
+                0.0,
+                1.0,
+                0.9,
+            ];
+            cands.push(CandidateMeta {
+                story,
+                headline_idx: None,
+                feat,
+            });
+        }
+
+        // 4. Foreign wire: a handful of world items available to foreign-media citizens.
         let mut wire = Vec::new();
-        if day % 2 == 0 || self.rng.derive(4600 + day as u64).chance(0.4) {
-            let s = foreign_story(&mut self.rng.derive(4601 + day as u64));
-            wire.push(s.clone());
-            cands.push(s);
+        let mut tries = 0;
+        while wire.len() < 3 && tries < 60 {
+            tries += 1;
+            let idx = rng.below(self.corpus.len());
+            let h = &self.corpus[idx];
+            if h.section == "World" || h.cat == "Foreign" {
+                let story = self.corpus_story(h, day, &mut rng);
+                wire.push(story);
+            }
         }
-        // Human interest.
-        cands.push(human_story(&mut self.rng.derive(4700 + day as u64)));
-        (cands, wire, scandal_today)
+        (cands, wire)
     }
 
     fn campaign_step(&mut self, day: u32) {
@@ -764,6 +1116,9 @@ impl Simulation {
     fn tick(&mut self) -> io::Result<()> {
         let day = self.day;
         let campaign = day >= self.campaign_start && day < self.next_election_day;
+        for c in self.coverage.iter_mut() {
+            *c *= 0.82;
+        }
         let approval_before = self.current_approval();
         // Dawn: economy.
         self.economy.step(&mut self.rng.derive(100 + day as u64), &self.policy, approval_before / 100.0);
@@ -780,19 +1135,57 @@ impl Simulation {
             self.midterm_day(day);
             self.next_midterm += 1460;
         }
-        // 2. Build candidates and the newspaper.
-        let (cands, wire, scandal_today) = self.make_candidates(day, campaign);
+        // 2. Build candidates; the small editor model chooses the edition.
+        let (cands, wire) = self.make_candidates(day, campaign);
+        let feats: Vec<[f32; EDITOR_FEATURES]> = cands.iter().map(|c| c.feat).collect();
+        let (picked, sels) = self.editor.select(
+            &feats,
+            5,
+            &mut self.rng.derive(5100 + day as u64),
+        );
+        let mut chosen: Vec<Story> = Vec::new();
+        let mut chosen_meta: Vec<(Option<usize>, String)> = Vec::new();
+        for &gi in &picked {
+            if gi < cands.len() {
+                chosen.push(cands[gi].story.clone());
+                chosen_meta.push((cands[gi].headline_idx, cands[gi].story.headline.clone()));
+            }
+        }
+        // Update active story threads and topic coverage for what was chosen.
+        for (hi, _) in &chosen_meta {
+            if let Some(idx) = hi {
+                let h = self.corpus[*idx].clone();
+                if h.stage == 0 {
+                    self.active_threads.push(ActiveThread {
+                        arc: h.arc.clone(),
+                        thread: h.thread,
+                        stage: 0,
+                        last_day: day,
+                    });
+                } else if let Some(a) = self
+                    .active_threads
+                    .iter_mut()
+                    .find(|a| a.arc == h.arc && a.thread == h.thread)
+                {
+                    a.stage = h.stage;
+                    a.last_day = day;
+                }
+                self.coverage[h.topic.min(15)] += 1.0;
+            }
+        }
+        self.active_threads.retain(|a| a.stage < 4);
         let poll_line = self.poll_line();
-        let edition = self.press.make_edition(
+        let edition = self.press.assemble_edition(
             &mut self.rng.derive(5000 + day as u64),
             day,
-            &cands,
+            chosen,
             self.current_approval(),
             self.democracy,
             self.press_freedom,
             self.cfg.no_censor,
             &poll_line,
         );
+        let scandal_today = edition.stories.iter().any(|s| s.section == "Scandal");
         let censored_today = edition.censored;
         self.total_censored += edition.censored;
         self.last_censored_today = edition.censored;
@@ -819,7 +1212,7 @@ impl Simulation {
         } else {
             edition.stories.iter().map(|s| s.tone_gov).sum::<f32>() / edition.stories.len() as f32
         };
-        citizen_day(
+        let reading = citizen_day(
             &mut self.citizens,
             &edition.stories,
             &wire,
@@ -828,6 +1221,28 @@ impl Simulation {
             blank,
             &mut self.rng.derive(6000 + day as u64),
         );
+        // The editor model learns from reader engagement with each pick.
+        let aud = reading.audience.max(1.0);
+        let eng_mean = reading.engagement.iter().sum::<f32>() / edition.stories.len().max(1) as f32;
+        if !self.cfg.freeze_nets && !reading.engagement.is_empty() {
+            let _ = eng_mean;
+        }
+        for (slot, (_, headline)) in chosen_meta.iter().enumerate() {
+            let reward = if let Some(pos) = edition.stories.iter().position(|s| s.headline == *headline) {
+                (reading.engagement[pos] / aud - 1.0).clamp(-1.0, 2.0)
+            } else {
+                -0.2
+            };
+            if slot < sels.len() {
+                if !self.cfg.freeze_nets {
+                    self.editor.reinforce(&sels[slot], reward);
+                }
+                self.editor_learning.push(format!(
+                    "{{\"day\":{},\"actor\":\"editor\",\"slot\":{},\"chosen\":{},\"reward\":{:.4},\"baseline\":{:.4},\"updates\":{}}}",
+                    day, slot, sels[slot].chosen_global, reward, self.editor.baseline, self.editor.updates
+                ));
+            }
+        }
         for r in 0..NREGIONS {
             let after = self.mean_trust_region(r);
             let delta = after - before_regions[r];
@@ -873,8 +1288,8 @@ impl Simulation {
             }
         }
         if censored_today > 0 {
-            self.press_freedom = (self.press_freedom - 0.25).clamp(0.0, 100.0);
-            self.democracy = (self.democracy - 0.03).clamp(0.0, 100.0);
+            self.press_freedom = (self.press_freedom - 0.08).clamp(0.0, 100.0);
+            self.democracy = (self.democracy - 0.01).clamp(0.0, 100.0);
         }
         if scandal_today {
             if let Some(g) = self.govt.as_mut() {
@@ -882,7 +1297,7 @@ impl Simulation {
             }
         }
         if let Some(g) = self.govt.as_mut() {
-            if g.approval < 24.0 {
+            if g.approval < 22.0 {
                 g.censure_days += 1;
             } else if g.censure_days > 0 {
                 g.censure_days -= 1;
@@ -891,7 +1306,7 @@ impl Simulation {
         let collapse = self
             .govt
             .as_ref()
-            .map(|g| g.censure_days >= 14)
+            .map(|g| g.censure_days >= 21)
             .unwrap_or(false);
         if collapse {
             self.govt = None;

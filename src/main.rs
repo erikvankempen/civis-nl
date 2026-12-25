@@ -1,4 +1,6 @@
+mod corpus;
 mod economy;
+mod editor;
 mod elections;
 mod government;
 mod neural;
@@ -34,7 +36,11 @@ fn usage() {
            --port N                 web port (default 8787)\n\
            --bind ADDR              bind address (default 127.0.0.1)\n\
            --day-seconds N          seconds per simulated day in live mode (default 90)\n\
-           --help                   this text"
+           --corpus PATH            headline TSV (default data/headlines.tsv or built-in)\n\
+           --help                   this text\n\n\
+         SUBCOMMANDS:\n\
+           gen-corpus [--out PATH]  write the 10,000-line headline corpus to data/headlines.tsv\n\
+           serve|live|run           explicit mode selectors (same as --serve/--live)"
     );
 }
 
@@ -47,6 +53,24 @@ fn main() {
     let mut serve = false;
     let mut day_seconds: u64 = 90;
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(|s| s == "gen-corpus").unwrap_or(false) {
+        let mut out = PathBuf::from("data/headlines.tsv");
+        let mut j = 1;
+        while j < args.len() {
+            if args[j] == "--out" && j + 1 < args.len() {
+                out = PathBuf::from(&args[j + 1]);
+                j += 1;
+            }
+            j += 1;
+        }
+        let hs = corpus::generate();
+        if let Err(e) = corpus::write_tsv(&out, &hs) {
+            eprintln!("Could not write corpus: {e}");
+            std::process::exit(1);
+        }
+        println!("Wrote {} headlines to {}", hs.len(), out.display());
+        return;
+    }
     if let Some(first) = args.first().cloned() {
         match first.as_str() {
             "serve" => {
@@ -121,6 +145,11 @@ fn main() {
             "--day-seconds" => {
                 if let Some(v) = next(&mut i) {
                     day_seconds = v.parse().unwrap_or(day_seconds);
+                }
+            }
+            "--corpus" => {
+                if let Some(v) = next(&mut i) {
+                    cfg.corpus = Some(PathBuf::from(v));
                 }
             }
             "--help" | "-h" => {
