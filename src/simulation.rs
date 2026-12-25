@@ -87,6 +87,8 @@ pub struct Simulation {
     pub snap_elections: u32,
     pub last_election: Option<String>,
     pub latest_edition: Option<Edition>,
+    pub last_censored_today: u32,
+    pub last_blank: bool,
     pub forecast_mse: f32,
 }
 
@@ -177,6 +179,8 @@ impl Simulation {
             snap_elections: 0,
             last_election: None,
             latest_edition: None,
+            last_censored_today: 0,
+            last_blank: false,
             forecast_mse: 1.0,
         })
     }
@@ -202,16 +206,29 @@ impl Simulation {
     }
 
     pub fn run(&mut self) -> io::Result<()> {
-        self.write_profiles()?;
-        self.journal.push_str(&format!(
-            "# Civis — journal\n\nRun seed {} · {} days · scenario default-2027\n\n",
-            self.cfg.seed, self.cfg.days
-        ));
+        self.start()?;
         for _ in 0..self.cfg.days {
             self.tick()?;
         }
         self.write_outputs()?;
         Ok(())
+    }
+
+    pub fn start(&mut self) -> io::Result<()> {
+        self.write_profiles()?;
+        self.journal.push_str(&format!(
+            "# Civis — journal\n\nRun seed {} · scenario default-2027\n\n",
+            self.cfg.seed
+        ));
+        Ok(())
+    }
+
+    pub fn step(&mut self) -> io::Result<()> {
+        self.tick()
+    }
+
+    pub fn flush(&mut self) -> io::Result<()> {
+        self.write_outputs()
     }
 
     fn write_profiles(&self) -> io::Result<()> {
@@ -279,6 +296,105 @@ impl Simulation {
             ));
         }
         fs::write(self.cfg.out_dir.join("almanac.md"), a)?;
+        self.write_web()?;
+        Ok(())
+    }
+
+    pub fn write_web(&self) -> io::Result<()> {
+        let web_dir = self.cfg.out_dir.join("web");
+        fs::create_dir_all(&web_dir)?;
+        fn esc(s: &str) -> String {
+            s.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', " ")
+                .replace('\r', " ")
+        }
+        let lead = self.latest_edition.as_ref().and_then(|e| e.stories.first());
+        let lead_json = match lead {
+            Some(s) => format!(
+                "{{\"headline\":\"{}\",\"body\":\"{}\",\"section\":\"{}\"}}",
+                esc(&s.headline),
+                esc(&s.body),
+                esc(s.section)
+            ),
+            None => "null".to_string(),
+        };
+        let mut headlines = Vec::new();
+        if let Some(ed) = &self.latest_edition {
+            for s in ed.stories.iter() {
+                headlines.push(format!(
+                    "{{\"headline\":\"{}\",\"section\":\"{}\",\"summary\":\"{}\"}}",
+                    esc(&s.headline),
+                    esc(s.section),
+                    esc(&s.body.chars().take(150).collect::<String>())
+                ));
+            }
+        }
+        let gov_json = match &self.govt {
+            Some(g) => format!(
+                "{{\"coalition\":[{}],\"pm\":\"{}\",\"days\":{}}}",
+                g.coalition
+                    .iter()
+                    .map(|p| format!("\"{}\"", self.parties[*p].abbr))
+                    .collect::<Vec<_>>()
+                    .join(","),
+                esc(&g.pm_name),
+                self.day.saturating_sub(g.formed_day)
+            ),
+            None => "null".to_string(),
+        };
+        let parties_json: Vec<String> = self
+            .parties
+            .iter()
+            .map(|p| {
+                format!(
+                    "{{\"abbr\":\"{}\",\"name\":\"{}\",\"poll\":{:.4},\"seats\":{},\"senate\":{},\"in_gov\":{}}}",
+                    p.abbr,
+                    esc(p.name),
+                    p.poll,
+                    p.seats,
+                    p.senate_seats,
+                    p.in_government
+                )
+            })
+            .collect();
+        let state = format!(
+            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5}}},\"parties\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{}}}",
+            self.day,
+            crate::world::date_label(self.day),
+            self.day + 1,
+            lead_json,
+            headlines.join(","),
+            gov_json,
+            self.current_approval(),
+            self.democracy,
+            self.press_freedom,
+            self.unrest,
+            self.economy.growth,
+            self.economy.inflation,
+            self.economy.unemployment,
+            self.economy.debt,
+            parties_json.join(","),
+            self.press.subscribers,
+            self.press.trust,
+            self.total_censored,
+            self.last_censored_today,
+            self.last_blank,
+            self.next_election_day,
+            match &self.last_election {
+                Some(s) => format!("\"{}\"", esc(s)),
+                None => "null".to_string(),
+            }
+        );
+        fs::write(web_dir.join("state.json"), state)?;
+        if let Some(ed) = &self.latest_edition {
+            fs::write(web_dir.join("edition.md"), &ed.markdown)?;
+            let html = format!(
+                "<article>{}</article>",
+                crate::web::markdown_to_html(&ed.markdown)
+            );
+            fs::write(web_dir.join("edition.html"), html)?;
+        }
         Ok(())
     }
 
@@ -679,7 +795,9 @@ impl Simulation {
         );
         let censored_today = edition.censored;
         self.total_censored += edition.censored;
+        self.last_censored_today = edition.censored;
         let blank = edition.blank_notice;
+        self.last_blank = blank;
         if !self.cfg.quiet && day % 30 == 0 {
             println!(
                 "day {:4} {} | approval {:.0} | {} | censored {}",

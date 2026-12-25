@@ -1,0 +1,23 @@
+[Unit]
+Description=Civis political simulation and Gazette web front end
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/civis/bin/civis live --out /var/lib/civis/run --bind 100.91.140.74 --port 8787 --day-seconds 60 --seed 2027 --quiet
+Restart=always
+RestartSec=3
+StateDirectory=civis
+StateDirectoryMode=0750
+WorkingDirectory=/opt/civis
+MemoryMax=400M
+CPUQuota=180%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/civis
+
+[Install]
+WantedBy=multi-user.target

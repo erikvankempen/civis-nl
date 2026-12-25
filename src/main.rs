@@ -7,6 +7,7 @@ mod people;
 mod press;
 mod rng;
 mod simulation;
+mod web;
 mod world;
 
 use std::path::PathBuf;
@@ -27,7 +28,12 @@ fn usage() {
            --no-censor              switch off censorship\n\
            --freeze-nets            freeze all networks (ablation)\n\
            --quiet                  no progress lines\n\
-           --fast / --live          accepted; pacing is not slept in this build\n\
+           --fast                   accepted; pacing is not slept in this build\n\
+           --live                   run continuously and serve the web front end\n\
+           --serve                  serve an existing run directory\n\
+           --port N                 web port (default 8787)\n\
+           --bind ADDR              bind address (default 127.0.0.1)\n\
+           --day-seconds N          seconds per simulated day in live mode (default 90)\n\
            --help                   this text"
     );
 }
@@ -35,7 +41,28 @@ fn usage() {
 fn main() {
     let mut cfg = Config::default();
     let mut out_set = false;
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut port: u16 = 8787;
+    let mut bind = String::from("127.0.0.1");
+    let mut live = false;
+    let mut serve = false;
+    let mut day_seconds: u64 = 90;
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(first) = args.first().cloned() {
+        match first.as_str() {
+            "serve" => {
+                serve = true;
+                args.remove(0);
+            }
+            "live" => {
+                live = true;
+                args.remove(0);
+            }
+            "run" | "sim" => {
+                args.remove(0);
+            }
+            _ => {}
+        }
+    }
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -78,7 +105,24 @@ fn main() {
             "--no-censor" => cfg.no_censor = true,
             "--freeze-nets" | "--no-neural" => cfg.freeze_nets = true,
             "--quiet" => cfg.quiet = true,
-            "--fast" | "--live" => {}
+            "--fast" => {}
+            "--live" => live = true,
+            "--serve" => serve = true,
+            "--port" => {
+                if let Some(v) = next(&mut i) {
+                    port = v.parse().unwrap_or(port);
+                }
+            }
+            "--bind" => {
+                if let Some(v) = next(&mut i) {
+                    bind = v;
+                }
+            }
+            "--day-seconds" => {
+                if let Some(v) = next(&mut i) {
+                    day_seconds = v.parse().unwrap_or(day_seconds);
+                }
+            }
             "--help" | "-h" => {
                 usage();
                 return;
@@ -94,6 +138,13 @@ fn main() {
         cfg.out_dir = PathBuf::from(format!("runs/seed{}", cfg.seed));
     }
     let out = cfg.out_dir.clone();
+    if serve {
+        if let Err(e) = web::serve_forever(out.clone(), bind, port) {
+            eprintln!("Server error: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let mut sim = match Simulation::new(cfg) {
         Ok(s) => s,
         Err(e) => {
@@ -101,10 +152,39 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if live {
+        if let Err(e) = sim.start() {
+            eprintln!("Simulation error: {e}");
+            std::process::exit(1);
+        }
+        if let Err(e) = web::spawn(out.clone(), bind.clone(), port) {
+            eprintln!("Could not start web server on {}:{}: {e}", bind, port);
+            std::process::exit(1);
+        }
+        println!("Civis live on http://{}:{} (output {})", bind, port, out.display());
+        loop {
+            if let Err(e) = sim.step() {
+                eprintln!("Simulation error: {e}");
+                std::process::exit(1);
+            }
+            if let Err(e) = sim.flush() {
+                eprintln!("Output error: {e}");
+                std::process::exit(1);
+            }
+            if !sim_quiet(&sim) {
+                println!("day {} — {}", sim.day, crate::world::date_label(sim.day.saturating_sub(1)));
+            }
+            std::thread::sleep(std::time::Duration::from_secs(day_seconds));
+        }
+    }
     if let Err(e) = sim.run() {
         eprintln!("Simulation error: {e}");
         std::process::exit(1);
     }
     println!("\n{}", sim.summary());
     println!("Output: {}", out.display());
+}
+
+fn sim_quiet(sim: &Simulation) -> bool {
+    sim.cfg.quiet
 }

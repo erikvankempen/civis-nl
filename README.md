@@ -64,6 +64,26 @@ Useful flags:
 - **Determinism:** all random streams are derived from `(seed, subsystem, day)`; a replay of
   the same seed produces byte-identical journals (tested).
 
+## Web front end
+
+```bash
+# Serve an existing run directory
+cargo run --release -- serve --out runs/seed2027 --port 8787 --bind 127.0.0.1
+
+# Or run the world live, one simulated day every 60 seconds, with the site updating
+cargo run --release -- live --out runs/live --port 8787 --bind 127.0.0.1 --day-seconds 60
+```
+
+The web app is a newspaper front page (vanilla HTML/CSS/JS served by a std-only HTTP server):
+the current edition, lead story, latest headlines, party poll bars, coalition and approval,
+economy and democracy indicators, a trust chart from the history and a recent-news feed. It
+refreshes every 30 seconds and has no external dependencies.
+
+Live deployment: `civis.service` on N-1 (`/opt/civis/bin/civis live --out /var/lib/civis/run
+--bind 100.91.140.74 --port 8787 --day-seconds 60`), reverse-proxied by Caddy on
+`bartholomeus-www` for https://civis.flugbahn.space (Cloudflare Origin certificate, strict TLS).
+The systemd unit is in [`scripts/civis.service`](scripts/civis.service).
+
 ## Tests
 
 ```bash
