@@ -1,0 +1,116 @@
+{
+ "table": "81234ned",
+ "url": "https://opendata.cbs.nl/ODataApi/OData/81234ned",
+ "fetched_at": "2026-12-25T15:54:07.571Z",
+ "title": "Producentenvertrouwen; stemmingsindicator van de industrie, bedrijfstak",
+ "period": "januari 1985 - december 2026",
+ "properties": [
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 0,
+   "Position": 0,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "BedrijfstakkenBranchesSBI2008",
+   "Title": "Bedrijfstakken/branches (SBI 2008)",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 1,
+   "Position": 1,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "Marges",
+   "Title": "Marges",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 2,
+   "Position": 2,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "Seizoencorrectie",
+   "Title": "Seizoencorrectie",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.TimeDimension",
+   "ID": 3,
+   "Position": 3,
+   "ParentID": null,
+   "Type": "TimeDimension",
+   "Key": "Perioden",
+   "Title": "Perioden",
+   "Description": null,
+   "ReleasePolicy": true
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 4,
+   "Position": 4,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "Producentenvertrouwen_1",
+   "Title": "Producentenvertrouwen",
+   "Description": "Het producentenvertrouwen is een stemmingsindicator die de richting aan\r\ngeeft waarin de industriële productie zich naar verwachting zal\r\nontwikkelen.\r\nHoe optimistischer of pessimistischer de ondernemers gestemd zijn, des te\r\nmeer zal de waarde van het producentenvertrouwen positief of negatief\r\nafwijken van de nullijn en des te groter is de verwachting dat de\r\nindustriële productie in de komende maanden zal toe- of afnemen. Het\r\nproducentenvertrouwen is beschikbaar sinds 1985.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.TopicGroup",
+   "ID": 5,
+   "Position": null,
+   "ParentID": null,
+   "Type": "TopicGroup",
+   "Key": "",
+   "Title": "Deelindicatoren producentenvertrouwen",
+   "Description": "Het Producentenvertrouwen is opgebouwd uit drie deelindicatoren uit het\r\nconjunctuuronderzoek in de industrie:\r\n- de verwachte productie / activiteit de komende drie maanden,\r\n- het oordeel over de orderpositie en\r\n- het oordeel over voorraden gereed product."
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 6,
+   "Position": 5,
+   "ParentID": 5,
+   "Type": "Topic",
+   "Key": "VerwachteBedrijvigheid_2",
+   "Title": "Verwachte bedrijvigheid",
+   "Description": "Deelindicator gebaseerd op een vraag uit het conjunctuuronderzoek in de\r\nindustrie. Het betreft het saldo antwoordpercentage op de vraag of de\r\nproductie volgens de ondernemers in de komende drie maanden zal toenemen\r\ngelijkblijven of afnemen.\r\nDit percentage is vervolgens ontdaan van seizoeninvloeden en\r\nonvoldoende objectieve beoordeling.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 7,
+   "Position": 6,
+   "ParentID": 5,
+   "Type": "Topic",
+   "Key": "OordeelOrderpositie_3",
+   "Title": "Oordeel orderpositie",
+   "Description": "Deelindicator gebaseerd op een vraag uit het conjunctuuronderzoek in de\r\nindustrie. Het betreft het saldo antwoordpercentage op de vraag of de\r\norderpositie naar het oordeel van de ondernemers te groot, normaal of te\r\nklein is, gelet op de tijd van het jaar.\r\nDit percentage is vervolgens ontdaan van seizoeninvloeden en\r\nonvoldoende objectieve beoordeling.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 8,
+   "Position": 7,
+   "ParentID": 5,
+   "Type": "Topic",
+   "Key": "OordeelVoorraden_4",
+   "Title": "Oordeel voorraden",
+   "Description": "Deelindicator gebaseerd op een vraag uit het conjunctuuronderzoek in de\r\nindustrie. Het betreft het saldo antwoordpercentage op de vraag of de\r\nomvang van de voorraden gereed product naar het oordeel van de\r\nondernemers te groot, normaal of te klein is, gelet op de te verwachten\r\nafzetontwikkeling.\r\nDit percentage is vervolgens ontdaan van seizoeninvloeden en\r\nonvoldoende objectieve beoordeling. De uitkomst daarvan is geïnverteerd,\r\nomdat een te grote voorraad als negatief wordt gezien. ",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  }
+ ]
+}

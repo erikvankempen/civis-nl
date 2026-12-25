@@ -1,0 +1,298 @@
+{
+  "built_at": "2026-12-25T16:04:39.547Z",
+  "econ": {
+    "rows": 14951,
+    "series": 40,
+    "series_detail": [
+      {
+        "series": "bankruptcies",
+        "n": 779,
+        "from": "1981-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "buying_willingness",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "cao_wage_cost_index",
+        "n": 136,
+        "from": "2000-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "cao_wage_index",
+        "n": 164,
+        "from": "1972-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "cao_wage_yoy",
+        "n": 147,
+        "from": "1973-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "collective_burden",
+        "n": 142,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "companies_bankruptcies",
+        "n": 779,
+        "from": "1981-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "consumer_confidence",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "cpi_yoy",
+        "n": 830,
+        "from": "1963-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "econ_situation_last12m",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "econ_situation_next12m",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "economic_climate",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "electricity_price_kwh",
+        "n": 76,
+        "from": "2021-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "employed_k",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "fin_situation_last12m",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "fin_situation_next12m",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "gas_price_m3",
+        "n": 76,
+        "from": "2021-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "good_time_big_purchases",
+        "n": 489,
+        "from": "1986-04-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "gov_balance",
+        "n": 142,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "gov_consumption",
+        "n": 142,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "gov_debt_emu",
+        "n": 139,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "gov_revenue",
+        "n": 142,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "gov_spending",
+        "n": 142,
+        "from": "1995-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "house_avg_sale_price",
+        "n": 541,
+        "from": "1995-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "house_price_index",
+        "n": 541,
+        "from": "1995-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "house_price_yoy",
+        "n": 524,
+        "from": "1996-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "house_sales",
+        "n": 541,
+        "from": "1995-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "labour_force_k",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "participation_gross_pct",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "participation_net_pct",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "producer_confidence",
+        "n": 504,
+        "from": "1985-01-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "producer_expected_activity",
+        "n": 504,
+        "from": "1985-01-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "producer_order_position",
+        "n": 504,
+        "from": "1985-01-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "producer_stocks",
+        "n": 504,
+        "from": "1985-01-01",
+        "to": "2026-12-01",
+        "last_high_freq": "2026-12-01"
+      },
+      {
+        "series": "qoq_final_expenditure_growth",
+        "n": 152,
+        "from": "1996-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "qoq_gdp_growth",
+        "n": 152,
+        "from": "1996-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "unemployed_k",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "unemployment_rate",
+        "n": 405,
+        "from": "2003-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "yoy_final_expenditure_growth",
+        "n": 153,
+        "from": "1996-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      },
+      {
+        "series": "yoy_gdp_growth",
+        "n": 153,
+        "from": "1996-01-01",
+        "to": "2026-07-01",
+        "last_high_freq": "2026-07-01"
+      }
+    ]
+  },
+  "social": {
+    "rows": 20055,
+    "indicators": 74,
+    "year_range": [
+      1995,
+      2026
+    ],
+    "incomplete_last_year": []
+  }
+}

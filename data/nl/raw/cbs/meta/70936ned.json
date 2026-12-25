@@ -1,0 +1,48 @@
+{
+ "table": "70936ned",
+ "url": "https://opendata.cbs.nl/ODataApi/OData/70936ned",
+ "fetched_at": "2026-12-25T15:53:11.798Z",
+ "title": "Jaarmutatie consumentenprijsindex; vanaf 1963",
+ "period": "1963 januari - 2026 november",
+ "properties": [
+  {
+   "odata.type": "Cbs.OData.TimeDimension",
+   "ID": 0,
+   "Position": 0,
+   "ParentID": null,
+   "Type": "TimeDimension",
+   "Key": "Perioden",
+   "Title": "Perioden",
+   "Description": null,
+   "ReleasePolicy": true
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 1,
+   "Position": 1,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "JaarmutatieCPI_1",
+   "Title": "Jaarmutatie CPI",
+   "Description": "Jaarmutatie CPI is de gemiddelde prijsstijging van de goederen en diensten die consumenten kopen. De jaarmutatie CPI wordt gemeten als de stijging van de consumentenprijsindex (CPI) ten opzichte van de overeenkomstige periode in het voorgaande jaar. De CPI geeft het prijsverloop weer van een pakket goederen en diensten zoals dit gemiddeld wordt aangeschaft door de Nederlandse huishoudens.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Impossible"
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 2,
+   "Position": 2,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "JaarmutatieCPIAfgeleid_2",
+   "Title": "Jaarmutatie CPI, afgeleid",
+   "Description": "De reeks jaarmutatie CPI, afgeleid is de jaarmutatie CPI exclusief het effect van veranderingen in de tarieven van productgebonden belastingen (bijvoorbeeld BTW en accijns op alcohol en tabak) en subsidies.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Impossible"
+  }
+ ]
+}

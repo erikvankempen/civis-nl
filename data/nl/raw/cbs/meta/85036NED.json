@@ -1,0 +1,56 @@
+{
+ "table": "85036NED",
+ "url": "https://opendata.cbs.nl/ODataApi/OData/85036NED",
+ "fetched_at": "2026-12-25T15:54:15.457Z",
+ "title": "Gemiddelde WOZ-waarde van woningen; eigendom, regio",
+ "period": "2019 - 2026",
+ "properties": [
+  {
+   "odata.type": "Cbs.OData.GeoDimension",
+   "ID": 0,
+   "Position": 0,
+   "ParentID": null,
+   "Type": "GeoDimension",
+   "Key": "RegioS",
+   "Title": "Regio's",
+   "Description": "",
+   "MapYear": null
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 1,
+   "Position": 1,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "Eigendom",
+   "Title": "Eigendom",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.TimeDimension",
+   "ID": 2,
+   "Position": 2,
+   "ParentID": null,
+   "Type": "TimeDimension",
+   "Key": "Perioden",
+   "Title": "Perioden",
+   "Description": "",
+   "ReleasePolicy": true
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 3,
+   "Position": 3,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "GemiddeldeWOZWaardeVanWoningen_1",
+   "Title": "Gemiddelde WOZ-waarde van woningen",
+   "Description": "De gemiddelde WOZ-waarde in deze tabel is de gemiddelde WOZ-waarde van alle verblijfsobjecten met een woonfunctie. Woningen die een waarde hebben van minder dan 10 duizend euro of meer dan 5 miljoen euro niet meegenomen in het bepalen van het gemiddelde.",
+   "Datatype": "Double",
+   "Unit": "1 000 euro",
+   "Decimals": 0,
+   "Default": "Impossible",
+   "PresentationType": "Relative"
+  }
+ ]
+}

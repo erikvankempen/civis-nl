@@ -1,0 +1,44 @@
+{
+ "table": "82242NED",
+ "url": "https://opendata.cbs.nl/ODataApi/OData/82242NED",
+ "fetched_at": "2026-12-25T15:54:07.991Z",
+ "title": "Faillissementen; kerncijfers",
+ "period": "januari 1981 - november 2026",
+ "properties": [
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 0,
+   "Position": 0,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "TypeGefailleerde",
+   "Title": "Type gefailleerde",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.TimeDimension",
+   "ID": 1,
+   "Position": 1,
+   "ParentID": null,
+   "Type": "TimeDimension",
+   "Key": "Perioden",
+   "Title": "Perioden",
+   "Description": "",
+   "ReleasePolicy": true
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 2,
+   "Position": 2,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "UitgesprokenFaillissementen_1",
+   "Title": "Uitgesproken  faillissementen",
+   "Description": "Uitgesproken faillissementen\r\nHet aantal natuurlijke personen (met en zonder eenmanszaak), bedrijven en instellingen dat door uitspraak van de rechter in staat van faillissement is verklaard.\r\n\r\nFaillissement\r\nStaat waarin de rechter een juridische eenheid die heeft opgehouden te betalen kan verklaren. Het vermogen en de inkomsten van die juridische eenheid (de schuldenaar) worden dan ingenomen om de schulden af te lossen. Het faillissement kan worden uitgesproken op verzoek van een schuldeiser, de schuldenaar zelf of het Openbaar Ministerie. Nadat de inkomsten en het vermogen aan schuldeisers zijn uitgekeerd wordt het faillissement beëindigd maar is de schuldenaar vaak niet schuldenvrij. Restschulden blijven namelijk opeisbaar. Het failliet verklaren van een juridische eenheid op verzoek van een schuldeiser kan overigens alleen geschieden indien er ook sprake is van een schuld aan een andere schuldeiser.",
+   "Datatype": "Double",
+   "Unit": "Aantal",
+   "Decimals": 0,
+   "Default": "Missing"
+  }
+ ]
+}

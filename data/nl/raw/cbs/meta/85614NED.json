@@ -1,0 +1,126 @@
+{
+ "table": "85614NED",
+ "url": "https://opendata.cbs.nl/ODataApi/OData/85614NED",
+ "fetched_at": "2026-12-25T15:54:24.307Z",
+ "title": "Ondernemersvertrouwen; regio",
+ "period": "januari 2012 - december 2026",
+ "properties": [
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 0,
+   "Position": 0,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "RegioS",
+   "Title": "Regio's",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 1,
+   "Position": 1,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "Marges",
+   "Title": "Marges",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 2,
+   "Position": 2,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "SectorBranchesSBI2008",
+   "Title": "Sector/branches (SBI 2008)",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.Dimension",
+   "ID": 3,
+   "Position": 3,
+   "ParentID": null,
+   "Type": "Dimension",
+   "Key": "Seizoencorrectie",
+   "Title": "Seizoencorrectie",
+   "Description": ""
+  },
+  {
+   "odata.type": "Cbs.OData.TimeDimension",
+   "ID": 4,
+   "Position": 4,
+   "ParentID": null,
+   "Type": "TimeDimension",
+   "Key": "Perioden",
+   "Title": "Perioden",
+   "Description": "",
+   "ReleasePolicy": true
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 5,
+   "Position": 5,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "Ondernemersvertrouwen_1",
+   "Title": "Ondernemersvertrouwen",
+   "Description": "Ondernemersvertrouwen:\r\nStemmingsindicator voor het Nederlandse bedrijfsleven",
+   "Datatype": "Double",
+   "Unit": "Gemiddelde van de deelindicatoren",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.TopicGroup",
+   "ID": 6,
+   "Position": null,
+   "ParentID": null,
+   "Type": "TopicGroup",
+   "Key": "",
+   "Title": "Deelindicatoren ondernemersvertrouwen",
+   "Description": "Het Ondernemersvertrouwen is opgebouwd uit twee deelindicatoren uit het conjunctuuronderzoek:\r\n- ontwikkeling economisch klimaat\r\n- verwachting economisch klimaat "
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 7,
+   "Position": 6,
+   "ParentID": 6,
+   "Type": "Topic",
+   "Key": "OntwikkelingEconomischKlimaat_2",
+   "Title": "Ontwikkeling economisch klimaat",
+   "Description": "Het gewogen en seizoengecorrigeerde saldopercentage op de vraag: 'Het economisch klimaat is in de afgelopen drie maanden voor onze onderneming verbeterd, vrijwel gelijk gebleven of verslechterd?'\r\n",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 8,
+   "Position": 7,
+   "ParentID": 6,
+   "Type": "Topic",
+   "Key": "VerwachtingEconomischKlimaat_3",
+   "Title": "Verwachting economisch klimaat",
+   "Description": "Het gewogen en seizoengecorrigeerde saldopercentage op de vraag: 'Het economisch klimaat zal in de komende drie maanden voor onze onderneming naar verwachting verbeteren, vrijwel gelijk blijven of verslechteren?'\r\n",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  },
+  {
+   "odata.type": "Cbs.OData.Topic",
+   "ID": 9,
+   "Position": 8,
+   "ParentID": null,
+   "Type": "Topic",
+   "Key": "OnzekerheidsindicatorEconomischKlimaat_4",
+   "Title": "Onzekerheidsindicator economisch klimaat",
+   "Description": "Het gewogen en seizoengecorrigeerde saldopercentage op de vraag: ‘De toekomstige ontwikkeling van de commerciële situatie (w.o. het economisch klimaat) is voor ons bedrijf momenteel: Eenvoudig te voorspellen/Redelijk eenvoudig te voorspellen/Redelijk moeilijk te voorspellen/moeilijk te voorspellen’.",
+   "Datatype": "Double",
+   "Unit": "%",
+   "Decimals": 1,
+   "Default": "Missing"
+  }
+ ]
+}
