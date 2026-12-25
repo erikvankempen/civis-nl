@@ -11,9 +11,10 @@ use crate::editor::{EditorNet, EDITOR_FEATURES};
 use crate::elections::{run_election, run_regional, seats_from_shares};
 use crate::government::{form_government, propose_bill, vote_chamber, vote_senate, Government};
 use crate::neural::{party_features, ForecastNet, PartyNets, TONES};
-use crate::parties::{default_parties, update_support, Party};
+use crate::parties::{default_parties, spectrum, update_support, Party};
 use crate::people::{
-    citizen_day, generate_population, mean_metric, mean_trust, support_shares, Citizen,
+    citizen_day, generate_population, mean_metric, mean_trust, region_trusts, support_shares,
+    Citizen,
 };
 use crate::press::{Edition, Press, Story};
 use crate::rng::Rng;
@@ -433,14 +434,18 @@ impl Simulation {
             .parties
             .iter()
             .map(|p| {
+                let (x, y) = spectrum(p);
                 format!(
-                    "{{\"abbr\":\"{}\",\"name\":\"{}\",\"poll\":{:.4},\"seats\":{},\"senate\":{},\"in_gov\":{}}}",
+                    "{{\"abbr\":\"{}\",\"name\":\"{}\",\"leader\":\"{}\",\"poll\":{:.4},\"seats\":{},\"senate\":{},\"in_gov\":{},\"spectrum\":{{\"econ\":{:.3},\"social\":{:.3}}}}}",
                     p.abbr,
                     esc(p.name),
+                    esc(p.leader_name),
                     p.poll,
                     p.seats,
                     p.senate_seats,
-                    p.in_government
+                    p.in_government,
+                    x,
+                    y
                 )
             })
             .collect();
@@ -535,7 +540,8 @@ impl Simulation {
     fn topic_appetite(&self) -> [f32; 16] {
         let mut out = [0.0f32; 16];
         let mut den = 0.0f32;
-        for c in &self.citizens {
+        // A 1-in-4 sample is plenty for an editorial salience average.
+        for c in self.citizens.iter().step_by(4) {
             let w = c.weight;
             den += w;
             for t in 0..16 {
@@ -747,12 +753,14 @@ impl Simulation {
         )
     }
 
-    fn corpus_story(&self, h: &Headline, day: u32, rng: &mut Rng) -> Story {
+    /// Headline metadata without the article body; the body is generated only for the
+    /// five stories the editor actually selects.
+    fn corpus_story_bare(&self, h: &Headline) -> Story {
         Story {
             topic: h.topic.min(15),
             section: section_static(&h.section),
             headline: h.text.clone(),
-            body: self.body_for_headline(h, day, rng),
+            body: String::new(),
             tone_gov: h.tone,
             target_party: if h.target_party >= 0 {
                 Some(h.target_party as usize)
@@ -782,7 +790,7 @@ impl Simulation {
                 {
                     let h = self.corpus[idx].clone();
                     let feat = self.headline_feature(&h, &appetite, campaign, false);
-                    let story = self.corpus_story(&h, day, &mut rng);
+                    let story = self.corpus_story_bare(&h);
                     cands.push(CandidateMeta {
                         story,
                         headline_idx: Some(idx),
@@ -826,7 +834,7 @@ impl Simulation {
             used_topics[topic] = true;
             let h = self.corpus[idx].clone();
             let feat = self.headline_feature(&h, &appetite, campaign, false);
-            let story = self.corpus_story(&h, day, &mut rng);
+            let story = self.corpus_story_bare(&h);
             cands.push(CandidateMeta {
                 story,
                 headline_idx: Some(idx),
@@ -867,7 +875,7 @@ impl Simulation {
             let idx = rng.below(self.corpus.len());
             let h = &self.corpus[idx];
             if h.section == "World" || h.cat == "Foreign" {
-                let story = self.corpus_story(h, day, &mut rng);
+                let story = self.corpus_story_bare(h);
                 wire.push(story);
             }
         }
@@ -1145,10 +1153,15 @@ impl Simulation {
         );
         let mut chosen: Vec<Story> = Vec::new();
         let mut chosen_meta: Vec<(Option<usize>, String)> = Vec::new();
+        let mut body_rng = self.rng.derive(5150 + day as u64);
         for &gi in &picked {
             if gi < cands.len() {
-                chosen.push(cands[gi].story.clone());
-                chosen_meta.push((cands[gi].headline_idx, cands[gi].story.headline.clone()));
+                let mut st = cands[gi].story.clone();
+                if let Some(hi) = cands[gi].headline_idx {
+                    st.body = self.body_for_headline(&self.corpus[hi], day, &mut body_rng);
+                }
+                chosen_meta.push((cands[gi].headline_idx, st.headline.clone()));
+                chosen.push(st);
             }
         }
         // Update active story threads and topic coverage for what was chosen.
@@ -1205,8 +1218,13 @@ impl Simulation {
             self.cfg.out_dir.join("editions").join(format!("{}.md", date_file(day))),
             &edition.markdown,
         )?;
-        // 3. Citizens read and update; regional forecast nets learn.
-        let before_regions: Vec<f32> = (0..NREGIONS).map(|r| self.mean_trust_region(r)).collect();
+        // 3. Citizens read and update; regional forecast nets learn every third day.
+        let train_forecast = !self.cfg.freeze_nets && day % 3 == 0;
+        let before_regions = if train_forecast {
+            region_trusts(&self.citizens)
+        } else {
+            [0.0f32; NREGIONS]
+        };
         let mean_tone = if edition.stories.is_empty() {
             0.0
         } else {
@@ -1227,51 +1245,82 @@ impl Simulation {
         if !self.cfg.freeze_nets && !reading.engagement.is_empty() {
             let _ = eng_mean;
         }
+        let mut slot_rewards = vec![0.0f32; sels.len()];
         for (slot, (_, headline)) in chosen_meta.iter().enumerate() {
             let reward = if let Some(pos) = edition.stories.iter().position(|s| s.headline == *headline) {
                 (reading.engagement[pos] / aud - 1.0).clamp(-1.0, 2.0)
             } else {
                 -0.2
             };
+            if slot < slot_rewards.len() {
+                slot_rewards[slot] = reward;
+            }
+        }
+        if !self.cfg.freeze_nets {
+            self.editor.reinforce_batch(&sels, &slot_rewards);
+        }
+        for (slot, _) in chosen_meta.iter().enumerate() {
             if slot < sels.len() {
-                if !self.cfg.freeze_nets {
-                    self.editor.reinforce(&sels[slot], reward);
-                }
                 self.editor_learning.push(format!(
                     "{{\"day\":{},\"actor\":\"editor\",\"slot\":{},\"chosen\":{},\"reward\":{:.4},\"baseline\":{:.4},\"updates\":{}}}",
-                    day, slot, sels[slot].chosen_global, reward, self.editor.baseline, self.editor.updates
+                    day, slot, sels[slot].chosen_global, slot_rewards[slot], self.editor.baseline, self.editor.updates
                 ));
             }
         }
-        for r in 0..NREGIONS {
-            let after = self.mean_trust_region(r);
-            let delta = after - before_regions[r];
-            let x = [
-                before_regions[r],
-                econ_appr,
-                self.economy.growth * 10.0,
-                self.economy.inflation * 10.0,
-                self.economy.unemployment * 10.0,
-                mean_tone,
-                censored_today as f32,
-                if blank { 1.0 } else { 0.0 },
-                edition.stories.len() as f32 / 5.0,
-                self.current_approval() / 100.0,
-            ];
-            let mse = if self.cfg.freeze_nets {
-                0.0
-            } else {
-                self.forecast_nets[r].learn(&x, delta)
-            };
-            if mse > 0.0 {
-                self.forecast_mse = 0.98 * self.forecast_mse + 0.02 * mse;
+        let after_regions = if train_forecast {
+            region_trusts(&self.citizens)
+        } else {
+            [0.0f32; NREGIONS]
+        };
+        // One pass for all daily citizen averages.
+        let mut sum_trust = 0.0f32;
+        let mut sum_press = 0.0f32;
+        let mut sum_anger = 0.0f32;
+        let mut sum_cens = 0.0f32;
+        let mut sum_turn = 0.0f32;
+        let mut sum_weight = 0.0f32;
+        for c in &self.citizens {
+            sum_trust += c.weight * c.trust_gov;
+            sum_press += c.weight * c.trust_press;
+            sum_anger += c.weight * c.anger;
+            sum_cens += c.weight * c.censorship_awareness;
+            sum_turn += c.weight * c.turnout;
+            sum_weight += c.weight;
+        }
+        let denom = sum_weight.max(1e-6);
+        let trust = sum_trust / denom;
+        let avg_press_trust = sum_press / denom;
+        let anger = sum_anger / denom;
+        let cens_awareness = sum_cens / denom;
+        let turnout_mean = sum_turn / denom;
+        if train_forecast {
+            for r in 0..NREGIONS {
+                let after = after_regions[r];
+                let delta = after - before_regions[r];
+                let x = [
+                    before_regions[r],
+                    econ_appr,
+                    self.economy.growth * 10.0,
+                    self.economy.inflation * 10.0,
+                    self.economy.unemployment * 10.0,
+                    mean_tone,
+                    censored_today as f32,
+                    if blank { 1.0 } else { 0.0 },
+                    edition.stories.len() as f32 / 5.0,
+                    self.current_approval() / 100.0,
+                ];
+                let mse = self.forecast_nets[r].learn(&x, delta);
+                if mse > 0.0 {
+                    self.forecast_mse = 0.98 * self.forecast_mse + 0.02 * mse;
+                }
             }
         }
-        // Update public standing and government approval.
-        let shares = support_shares(&self.citizens, &self.parties);
-        update_support(&mut self.parties, &shares);
-        let trust = mean_trust(&self.citizens);
-        let avg_press_trust = mean_metric(&self.citizens, |c| c.trust_press);
+        // Update public standing and government approval. Party polling is weekly
+        // (campaign days update daily in campaign_step; election day updates on the night).
+        if !campaign && day % 7 == 0 {
+            let shares = support_shares(&self.citizens, &self.parties);
+            update_support(&mut self.parties, &shares);
+        }
         if let Some(g) = self.govt.as_mut() {
             g.approval = (trust * 100.0).clamp(0.0, 100.0);
         }
@@ -1333,7 +1382,6 @@ impl Simulation {
             + 0.02 * self.press.subscribers * (self.press.trust - 0.5)
             - 0.2 * (censored_today as f32))
             .max(8_000.0);
-        let anger = mean_metric(&self.citizens, |c| c.anger);
         self.unrest = (self.unrest * 0.98
             + 0.02 * (anger * 0.6 + (1.0 - self.current_approval() / 100.0) * 0.4))
             .clamp(0.0, 1.0);
@@ -1356,8 +1404,8 @@ impl Simulation {
             trust,
             avg_press_trust,
             anger,
-            mean_metric(&self.citizens, |c| c.censorship_awareness),
-            self.citizens.iter().map(|c| c.turnout * c.weight).sum::<f32>() / 380_000.0
+            cens_awareness,
+            turnout_mean
         ));
         self.politics_log.push(format!(
             "{{\"day\":{},\"approval\":{:.2},\"govt\":{},\"coalition\":[{}],\"bills_passed\":{},\"bills_failed\":{},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3}}}",

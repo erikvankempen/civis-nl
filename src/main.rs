@@ -35,7 +35,7 @@ fn usage() {
            --serve                  serve an existing run directory\n\
            --port N                 web port (default 8787)\n\
            --bind ADDR              bind address (default 127.0.0.1)\n\
-           --day-seconds N          seconds per simulated day in live mode (default 90)\n\
+           --day-seconds N          seconds per simulated day (accepts decimals; default 90)\n\
            --corpus PATH            headline TSV (default data/headlines.tsv or built-in)\n\
            --help                   this text\n\n\
          SUBCOMMANDS:\n\
@@ -51,7 +51,7 @@ fn main() {
     let mut bind = String::from("127.0.0.1");
     let mut live = false;
     let mut serve = false;
-    let mut day_seconds: u64 = 90;
+    let mut day_seconds: f64 = 90.0;
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(|s| s == "gen-corpus").unwrap_or(false) {
         let mut out = PathBuf::from("data/headlines.tsv");
@@ -203,7 +203,7 @@ fn main() {
             if !sim_quiet(&sim) {
                 println!("day {} — {}", sim.day, crate::world::date_label(sim.day.saturating_sub(1)));
             }
-            std::thread::sleep(std::time::Duration::from_secs(day_seconds));
+            std::thread::sleep(std::time::Duration::from_secs_f64(day_seconds.max(0.01)));
         }
     }
     if let Err(e) = sim.run() {

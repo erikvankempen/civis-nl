@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/opt/civis/bin/civis live --out /var/lib/civis/run --bind 100.91.140.74 --port 8787 --day-seconds 60 --seed 2027 --quiet
+ExecStart=/opt/civis/bin/civis live --out /var/lib/civis/run --bind 100.91.140.74 --port 8787 --day-seconds 8.571428571 --seed 2027 --quiet
 Restart=always
 RestartSec=3
 StateDirectory=civis

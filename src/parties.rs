@@ -72,6 +72,21 @@ pub fn party_distance(a: &[f32; NISSUES], b: &[f32; NISSUES]) -> f32 {
     (sum / NISSUES as f32).sqrt()
 }
 
+/// Two-axis political spectrum position for a party, each in -1..1.
+/// x: economic axis, -1 left .. +1 right (derived from tax, welfare, health,
+/// education, pensions, housing and infrastructure positions).
+/// y: social axis, -1 traditional/authoritarian .. +1 progressive/liberal
+/// (immigration, integration and civil liberties against law-and-order).
+pub fn spectrum(p: &Party) -> (f32, f32) {
+    let econ_issues = [0usize, 1, 2, 3, 4, 5, 15];
+    let econ_avg = econ_issues.iter().map(|i| p.positions[*i]).sum::<f32>() / econ_issues.len() as f32;
+    let x = -((econ_avg - 50.0) / 50.0);
+    let prog = (p.positions[6] + p.positions[7] + p.positions[12]) / 3.0;
+    let raw = (prog - (p.positions[11] - 50.0)).clamp(0.0, 100.0);
+    let y = (raw - 50.0) / 50.0;
+    (x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0))
+}
+
 pub fn update_support(parties: &mut [Party], shares: &[f32; NPARTIES]) {
     let total: f32 = shares.iter().map(|s| s.max(0.0)).sum::<f32>().max(1e-6);
     for (p, s) in parties.iter_mut().zip(shares.iter()) {
@@ -80,5 +95,24 @@ pub fn update_support(parties: &mut [Party], shares: &[f32; NPARTIES]) {
         p.poll = p.support;
         p.members = (p.members * 0.995 + p.support * 12_000.0 * 0.005).max(120.0);
         p.funds += 0.0006 * p.members - 20.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spectrum_matches_expected_party_order() {
+        let ps = default_parties();
+        let sp: Vec<(f32, f32)> = ps.iter().map(spectrum).collect();
+        // Economic left to right: WF < SDP < CDU < FL.
+        assert!(sp[6].0 < sp[1].0 && sp[1].0 < sp[0].0 && sp[0].0 < sp[2].0);
+        // PPR is the most socially traditional; GA the most progressive.
+        assert!(sp[4].1 < sp[0].1 && sp[0].1 < sp[3].1);
+        assert!(sp[4].1 <= -0.9);
+        for (x, y) in sp {
+            assert!((-1.0..=1.0).contains(&x) && (-1.0..=1.0).contains(&y));
+        }
     }
 }

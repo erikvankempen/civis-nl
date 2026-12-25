@@ -248,6 +248,22 @@ pub fn regional_shares(citizens: &[Citizen]) -> [[f32; NPARTIES]; NREGIONS] {
     out
 }
 
+/// Mean government trust per region in one pass.
+pub fn region_trusts(citizens: &[Citizen]) -> [f32; NREGIONS] {
+    let mut num = [0.0f32; NREGIONS];
+    let mut den = [0.0f32; NREGIONS];
+    for c in citizens {
+        let r = c.region as usize;
+        num[r] += c.weight * c.trust_gov;
+        den[r] += c.weight;
+    }
+    let mut out = [0.0f32; NREGIONS];
+    for r in 0..NREGIONS {
+        out[r] = num[r] / den[r].max(1e-6);
+    }
+    out
+}
+
 pub fn mean_trust(citizens: &[Citizen]) -> f32 {
     let mut num = 0.0;
     let mut den = 0.0;
@@ -282,7 +298,7 @@ pub fn citizen_day(
     stories: &[Story],
     extra: &[Story],
     economy_approval: f32,
-    _day: u32,
+    day: u32,
     blank_notice: bool,
     rng: &mut Rng,
 ) -> ReadingOutcome {
@@ -293,9 +309,9 @@ pub fn citizen_day(
     for i in 0..citizens.len() {
         let talk = rng.chance(0.35);
         audience += citizens[i].weight;
-        let j = rng.below(n);
-        let other = if talk && j != i {
-            Some(citizens[j].clone())
+        let j = if talk && n > 1 { rng.below(n) } else { i };
+        let other: Option<(f32, u8)> = if talk && j != i {
+            Some((citizens[j].trust_gov, citizens[j].media))
         } else {
             None
         };
@@ -311,49 +327,62 @@ pub fn citizen_day(
         let pool_is_stories = c.media != 4 || extra.is_empty();
         let pool: &[Story] = if pool_is_stories { stories } else { extra };
         if !pool.is_empty() {
-            let mut picked: Vec<usize> = Vec::new();
-            for _ in 0..read_n {
-                let mut weights = vec![0.0f32; pool.len()];
-                for (idx, s) in pool.iter().enumerate() {
-                    if picked.contains(&idx) {
-                        continue;
-                    }
-                    // Front page and the first inside pages attract more readers; topic
-                    // salience, emotional pull and media habit shape the rest.
-                    let pos_boost = if idx == 0 {
-                        1.35
-                    } else if idx < 3 {
-                        1.1
-                    } else {
-                        0.95
-                    };
-                    let interest = 0.35 + c.salience[s.topic % NISSUES];
-                    let mood_pull = if s.tone_gov < -0.3 {
-                        0.10 + 0.20 * c.anger + 0.15 * c.neuroticism
-                    } else if s.tone_gov > 0.2 {
-                        0.15 + 0.3 * c.hope
-                    } else {
-                        0.1
-                    };
-                    let world_pull = if s.section == "World" {
-                        0.35 * c.openness
-                    } else {
-                        0.0
-                    };
-                    weights[idx] = pos_boost * interest * (0.75 + mood_pull + world_pull);
+            let plen = pool.len().min(12);
+            // Base appeal of each story for this citizen; position and picking are applied
+            // cheaply on top of this once per read.
+            let mut base = [0.0f32; 12];
+            for idx in 0..plen {
+                let s = &pool[idx];
+                let pos_boost = if idx == 0 {
+                    1.35
+                } else if idx < 3 {
+                    1.1
+                } else {
+                    0.95
+                };
+                let interest = 0.35 + c.salience[s.topic % NISSUES];
+                let mood_pull = if s.tone_gov < -0.3 {
+                    0.10 + 0.20 * c.anger + 0.15 * c.neuroticism
+                } else if s.tone_gov > 0.2 {
+                    0.15 + 0.3 * c.hope
+                } else {
+                    0.1
+                };
+                let world_pull = if s.section == "World" {
+                    0.35 * c.openness
+                } else {
+                    0.0
+                };
+                base[idx] = pos_boost * interest * (0.75 + mood_pull + world_pull);
+            }
+            let mut picked = [0usize; 8];
+            let mut np = 0usize;
+            for _ in 0..read_n.min(plen) {
+                let mut weights = base;
+                for idx in picked[..np].iter() {
+                    weights[*idx] = 0.0;
                 }
-                let total: f32 = weights.iter().sum();
+                let total: f32 = weights[..plen].iter().sum();
                 if total <= 1e-6 {
                     break;
                 }
-                let idx = rng.weighted(&weights);
-                picked.push(idx);
-                let s = pool[idx].clone();
-                c.apply_story(&s, rng);
+                let mut x = rng.f32() * total;
+                let mut idx = plen - 1;
+                for k in 0..plen {
+                    x -= weights[k];
+                    if x <= 0.0 {
+                        idx = k;
+                        break;
+                    }
+                }
+                picked[np] = idx;
+                np += 1;
+                c.apply_story(&pool[idx], rng);
                 if pool_is_stories && idx < reads.len() {
                     reads[idx] += c.weight;
                     // Reader engagement: how well the story fits the citizen's interests
                     // and mood. The editor model is trained on this signal.
+                    let s = &pool[idx];
                     let tone_fit = if s.tone_gov < -0.3 {
                         0.85 + 0.45 * c.anger
                     } else if s.tone_gov > 0.2 {
@@ -384,12 +413,12 @@ pub fn citizen_day(
             c.trust_gov = (c.trust_gov - 0.02).clamp(0.0, 1.0);
         }
         // Word of mouth with a random fellow citizen.
-        if let Some(o) = other {
-            c.trust_gov = (c.trust_gov + 0.03 * (o.trust_gov - c.trust_gov)).clamp(0.0, 1.0);
+        if let Some((other_trust, other_media)) = other {
+            c.trust_gov = (c.trust_gov + 0.03 * (other_trust - c.trust_gov)).clamp(0.0, 1.0);
             let other_topic = (rng.below(NISSUES)) as usize;
             c.salience[other_topic] =
                 (c.salience[other_topic] + 0.015 * (0.5 + c.agreeableness)).min(3.0);
-            let _ = o.media;
+            let _ = other_media;
         }
         // Censorship is noticed mainly by the connected, educated and suspicious.
         if blank_notice {
@@ -401,11 +430,13 @@ pub fn citizen_day(
                 c.anger = (c.anger + 0.04).clamp(0.0, 1.0);
             }
         }
-        // Slight normalisation of salience so it stays bounded.
-        let sum: f32 = c.salience.iter().sum();
-        if sum > 22.0 {
-            for s in c.salience.iter_mut() {
-                *s *= 22.0 / sum;
+        // Slight normalisation of salience so it stays bounded (weekly is enough).
+        if day % 7 == 0 {
+            let sum: f32 = c.salience.iter().sum();
+            if sum > 20.0 {
+                for s in c.salience.iter_mut() {
+                    *s *= 20.0 / sum;
+                }
             }
         }
     }
