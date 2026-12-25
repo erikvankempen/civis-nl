@@ -215,7 +215,7 @@ pub fn vote_chamber(parties: &[Party], govt: &Government, bill: &Bill, rng: &mut
         sq[bill.issue] = bill.old_position;
         let dist_new = party_distance(&pos, &p.positions);
         let dist_old = party_distance(&sq, &p.positions);
-        let mut favour = dist_new < dist_old;
+        let mut favour = dist_new < dist_old + 4.0;
         if govt.coalition.contains(&p.id) && bill.sponsor == govt.pm_party {
             favour = true; // coalition discipline
         }
@@ -241,7 +241,7 @@ pub fn vote_senate(parties: &[Party], govt: &Government, bill: &Bill, rng: &mut 
         pos[bill.issue] = bill.new_position;
         let mut sq = p.positions;
         sq[bill.issue] = bill.old_position;
-        let mut favour = party_distance(&pos, &p.positions) < party_distance(&sq, &p.positions);
+        let mut favour = party_distance(&pos, &p.positions) < party_distance(&sq, &p.positions) + 3.0;
         if govt.coalition.contains(&p.id) {
             favour = true;
         }

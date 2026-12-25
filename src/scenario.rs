@@ -379,7 +379,13 @@ pub fn apply(sim: &mut Simulation, seed: &Json, rng: &mut Rng) -> Result<(), Str
         scandals: 0,
         formation_days: 0,
     };
-    sim.policy = agreement;
+    // Start policy away from the agreement (blend with the midpoint) so the first
+    // government has a legislative agenda to pass; bills move policy toward agreement.
+    let mut policy0 = [50.0f32; NISSUES];
+    for j in 0..NISSUES {
+        policy0[j] = 0.70 * agreement[j] + 0.30 * 50.0;
+    }
+    sim.policy = policy0;
     sim.govt = Some(govt);
 
     // Macro snapshot.

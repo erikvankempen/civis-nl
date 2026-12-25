@@ -148,7 +148,7 @@ impl Press {
         md.push_str(&format!("# {}\n\n## {}\n\n", NEWSPAPER, date));
         let edition_no = 1 + day;
         md.push_str(&format!(
-            "No. {} · Crownburg · Price 2.50 · {} pages\n\n",
+            "No. {} · Den Haag · Price 2.50 · {} pages\n\n",
             edition_no,
             if rng.chance(0.1) { 24 } else { 16 }
         ));
@@ -360,7 +360,7 @@ pub fn foreign_story(rng: &mut Rng) -> Story {
 
 pub fn human_story(rng: &mut Rng) -> Story {
     let items = [
-        ("Crownburg shelter reopens after renovation", "Volunteers handed out blankets as the doors opened on the new season.", 15usize),
+        ("Den Haag shelter reopens after renovation", "Volunteers handed out blankets as the doors opened on the new season.", 15usize),
         ("Harbour festival draws record crowds", "Organisers estimated a hundred thousand visitors over the weekend.", 15usize),
         ("Teachers warn of staff shortages", "Head teachers said vacancies were hardest to fill in the north and in the capital.", 3usize),
         ("Renters stage protests in three cities", "Tenant groups demanded a cap on annual increases.", 5usize),

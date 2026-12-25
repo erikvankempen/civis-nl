@@ -20,6 +20,10 @@ pub struct Economy {
     pub debt: f32,
     pub confidence: f32,
     pub previous_growth: f32,
+    /// Quarterly drift targets from the pretrained EconomyNet (residual correction).
+    pub drift_growth: f32,
+    pub drift_inflation: f32,
+    pub drift_unemployment: f32,
 }
 
 impl Economy {
@@ -32,6 +36,9 @@ impl Economy {
             debt: 0.464, // EMU debt Q3 2026 / nominal GDP
             confidence: 0.345, // CBS consumer confidence -31 mapped to 0..1
             previous_growth: TREND_GROWTH,
+            drift_growth: 0.0,
+            drift_inflation: 0.0,
+            drift_unemployment: 0.0,
         }
     }
 
@@ -41,18 +48,20 @@ impl Economy {
         let spending = (policy[1] + policy[2] + policy[3] + policy[15] - 200.0) / 100.0;
         let tax = (policy[0] - 50.0) / 100.0;
         let fiscal = 0.25 * spending - 0.12 * tax;
-        let target = TREND_GROWTH + 0.006 * fiscal;
+        let target = TREND_GROWTH + 0.006 * fiscal + self.drift_growth;
         self.growth += 0.010 * (target - self.growth) + 0.0015 * rng.gauss();
         self.growth = self.growth.clamp(-0.04, 0.05);
 
         let demand = 0.30 * (self.growth - TREND_GROWTH);
-        let target_inflation =
-            TARGET_INFLATION + demand + 0.10 * (self.unemployment - NAIRU);
+        let target_inflation = TARGET_INFLATION
+            + demand
+            + 0.10 * (self.unemployment - NAIRU)
+            + self.drift_inflation;
         self.inflation += 0.035 * (target_inflation - self.inflation) + 0.0010 * rng.gauss();
         self.inflation = self.inflation.clamp(-0.01, 0.10);
 
         // Okun's law (refit): slow mean reversion to NAIRU, weak growth sensitivity.
-        self.unemployment += 0.006 * (NAIRU - self.unemployment)
+        self.unemployment += 0.006 * (NAIRU + self.drift_unemployment - self.unemployment)
             - 0.025 * (self.growth - TREND_GROWTH)
             + 0.0006 * rng.gauss();
         self.unemployment = self.unemployment.clamp(0.025, 0.12);

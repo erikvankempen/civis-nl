@@ -46,7 +46,7 @@ impl Citizen {
         for p in 0..NPARTIES {
             let mut u = self.affinity[p] + 0.28 * self.leader_warmth[p] + campaign_effect[p];
             if self.habit_party == p as i8 {
-                u += 0.35;
+                u += 0.55;
             }
             if self.neuroticism > 0.1 && self.fear > 0.5 {
                 u += 0.10 * (self.trust_gov - 0.5);
@@ -59,7 +59,7 @@ impl Citizen {
         let mut probs = [0.0f32; NPARTIES];
         let mut sum = 0.0;
         for p in 0..NPARTIES {
-            let e = ((utility[p] - max) / 0.35).exp();
+            let e = ((utility[p] - max) / 0.10).exp();
             probs[p] = e;
             sum += e;
         }
@@ -129,12 +129,24 @@ pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Ci
         for s in salience.iter_mut() {
             *s = 0.35 + rng.f32() * 0.8;
         }
-        // A left-right latent orientation and issue-specific noise.
-        let lr = rng.gauss() * 0.22; // free of personal party labels
+        // Issue positions: draw an anchor party by its support share and scatter the
+        // citizen around that party's platform, so the electorate's initial party
+        // support reproduces the Dutch baseline distribution (ENP ~8) instead of
+        // collapsing to near-uniform with 15 parties.
+        let mut anchor = 0usize;
+        let pick = rng.f32() * parties.iter().map(|p| p.base_support.max(1e-4)).sum::<f32>();
+        let mut acc = 0.0f32;
+        for (pi, p) in parties.iter().enumerate() {
+            acc += p.base_support.max(1e-4);
+            if pick <= acc {
+                anchor = pi;
+                break;
+            }
+        }
         let mut position = [50.0f32; NISSUES];
         for j in 0..NISSUES {
             // Higher position = more public/progressive on most axes.
-            position[j] = (50.0 + 28.0 * lr + rng.gauss() * 10.0).clamp(0.0, 100.0);
+            position[j] = (parties[anchor].positions[j] + rng.gauss() * 7.0).clamp(0.0, 100.0);
         }
         let mut affinity = [0.0f32; NPARTIES];
         for (p, party) in parties.iter().enumerate() {
@@ -144,17 +156,13 @@ pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Ci
                 dist2 += d * d * (0.5 + salience[j] * 0.5);
             }
             let dist = (dist2 / NISSUES as f32).sqrt();
-            affinity[p] = ((1.0 - dist / 68.0).clamp(0.02, 1.0)).powf(1.35)
+            affinity[p] = ((1.0 - dist / 30.0).clamp(0.02, 1.0)).powf(3.0)
                 * (0.85 + rng.f32() * 0.3);
         }
-        let habit_party = if rng.chance(0.55) {
-            let best = affinity
-                .iter()
-                .enumerate()
-                .max_by(|a, b| a.1.total_cmp(b.1))
-                .map(|(i, _)| i)
-                .unwrap_or(0);
-            best as i8
+        // Party identification: most citizens start with a habitual party drawn from the
+        // support baseline (the anchored party), the rest are floating voters.
+        let habit_party = if rng.chance(0.93) {
+            anchor as i8
         } else {
             -1
         };
@@ -163,7 +171,7 @@ pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Ci
             leader_warmth[p] = affinity[p] * 0.8 + 0.08;
         }
         let trust_press = 0.48 + 0.25 * (1.0 - neuroticism * 0.4) + rng.gauss() * 0.08;
-        let turnout = (0.55 + 0.25 * education as f32 * 0.33 + 0.2 * conscientiousness
+        let turnout = (0.58 + 0.25 * education as f32 * 0.33 + 0.2 * conscientiousness
             - 0.1 * (1.0 - age as f32 / 90.0) * 0.0)
             .clamp(0.35, 0.95);
         out.push(Citizen {
@@ -518,4 +526,35 @@ pub fn citizen_day(
 
 pub fn region_name(r: u8) -> &'static str {
     REGIONS[r as usize % NREGIONS]
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parties::default_parties;
+    use crate::rng::Rng;
+
+    #[test]
+    fn initial_support_tracks_baseline() {
+        let parties = default_parties();
+        let mut rng = Rng::new(42);
+        let pop = generate_population(&mut rng, 2000, &parties);
+        let shares = support_shares(&pop, &parties);
+        let enp = 1.0 / shares.iter().map(|s| s * s).sum::<f32>();
+        let mut habits = 0;
+        for c in &pop {
+            if c.habit_party >= 0 {
+                habits += 1;
+            }
+        }
+        assert!(habits > 1700 / 2);
+        assert!(shares.iter().all(|x| x.is_finite()));
+        assert!((shares.iter().sum::<f32>() - 1.0).abs() < 0.01);
+        // PRO (index 4) is the largest party at the seed; ENP stays close to the
+        // Peilingwijzer baseline (9.5) and well below the 15-party uniform ceiling.
+        let top = shares.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0;
+        assert_eq!(top, 4);
+        assert!(enp > 8.0 && enp < 11.0, "enp {enp}");
+    }
 }

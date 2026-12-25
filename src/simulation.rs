@@ -35,6 +35,8 @@ pub struct Config {
     pub learning_rate: f32,
     pub corpus: Option<PathBuf>,
     pub scenario: Option<PathBuf>,
+    pub pretrained: Option<PathBuf>,
+    pub no_pretrained: bool,
 }
 
 impl Default for Config {
@@ -51,6 +53,8 @@ impl Default for Config {
             learning_rate: 0.002,
             corpus: None,
             scenario: None,
+            pretrained: None,
+            no_pretrained: false,
         }
     }
 }
@@ -119,7 +123,22 @@ pub struct Simulation {
     pub economy_log: Vec<String>,
     pub regions_log: Vec<String>,
     pub election_shares: [f32; NPARTIES],
+    /// Pretrained checkpoints (P5); None when --no-pretrained or no dir.
+    pub nets: Option<crate::checkpoint::NetBank>,
+    /// Quarterly history of the 13 EconomyNet features (oldest first, last = current).
+    pub econ_hist: Vec<[f32; 13]>,
+    pub econ_alpha: [f32; 12],
+    pub econ_mu: [f32; 12],
+    pub econ_kappa: [f32; 12],
 }
+
+/// Seed-time values (Nov 2026 / Q3 2026 panel) for the 13 EconomyNet features:
+/// qoq_gdp_growth, yoy_gdp_growth, cpi_yoy, unemployment_rate, long_term_rate,
+/// consumer_confidence, producer_confidence, house_price_yoy, house_sales,
+/// gov_balance, gov_debt_emu, bankruptcies, employed_k.
+pub const ECON_HIST_INIT: [f32; 13] = [
+    0.7, 2.2, 3.4, 4.0, 3.392, -31.0, 2.9, 2.3, 18886.0, -6972.0, 533964.0, 302.0, 9841.0,
+];
 
 fn section_static(s: &str) -> &'static str {
     match s {
@@ -218,6 +237,8 @@ impl Simulation {
         let editor = EditorNet::new(&mut rng.derive(555));
         let scenario_path = cfg.scenario.clone();
         let cfg_seed = cfg.seed;
+        let pt_dir_cfg = cfg.pretrained.clone();
+        let no_pretrained = cfg.no_pretrained;
         let mut sim = Self {
             next_election_day: first_election,
             campaign_start: first_election.saturating_sub(45),
@@ -274,6 +295,11 @@ impl Simulation {
                 }
                 e
             },
+            nets: None,
+            econ_hist: vec![ECON_HIST_INIT; 4],
+            econ_alpha: [0.0f32; 12],
+            econ_mu: [0.0f32; 12],
+            econ_kappa: [0.0f32; 12],
         };
         // Seed scenario (civis-nl): default to data/nl/scenario/seed_2026-12-25.json when present.
         let seed_path = scenario_path.or_else(|| {
@@ -288,7 +314,92 @@ impl Simulation {
             crate::scenario::validate(&seed, &sim)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         }
+        // Load pretrained checkpoints (P5) unless ablated. Default: data/nl/models.
+        let pt_dir = if no_pretrained {
+            None
+        } else {
+            pt_dir_cfg.clone().or_else(|| {
+                let p = PathBuf::from("data/nl/models");
+                if p.join("economy.v1.bin").exists() { Some(p) } else { None }
+            })
+        };
+        if let Some(dir) = pt_dir {
+            let bank = crate::checkpoint::NetBank::load_dir(&dir);
+            if !bank.is_empty() {
+                if let Some(e) = &bank.economy {
+                    if let Some((a, mu, k)) = crate::checkpoint::economy_extras(e) {
+                        for j in 0..12 {
+                            sim.econ_alpha[j] = a[j];
+                            sim.econ_mu[j] = mu[j];
+                            sim.econ_kappa[j] = k[j];
+                        }
+                    }
+                }
+                let hs: Vec<String> = bank
+                    .hashes()
+                    .iter()
+                    .map(|(n, h)| format!("{{\"net\":\"{}\",\"sha256\":\"{}\"}}", n, h))
+                    .collect();
+                sim.learning_log.push(format!(
+                    "{{\"day\":0,\"event\":\"pretrained\",\"dir\":\"{}\",\"nets\":[{}]}}",
+                    dir.display(),
+                    hs.join(", ")
+                ));
+                sim.nets = Some(bank);
+            }
+        } else {
+            sim.learning_log.push("{\"day\":0,\"event\":\"pretrained\",\"nets\":[],\"note\":\"disabled or missing\"}".to_string());
+        }
         Ok(sim)
+    }
+
+    /// Update the EconomyNet feature history and quarterly drift correction.
+    /// Called once per simulated day from `tick`; work happens every 90 days.
+    fn econ_net_hook(&mut self, day: u32) {
+        if day == 0 || day % 90 != 0 {
+            return;
+        }
+        let e = &self.economy;
+        let last = *self.econ_hist.last().unwrap_or(&ECON_HIST_INIT);
+        let mut row = last;
+        row[0] = e.growth * 100.0 / 4.0; // qoq growth (pp)
+        row[1] = e.growth * 100.0; // yoy growth (pp)
+        row[2] = e.inflation * 100.0;
+        row[3] = e.unemployment * 100.0;
+        row[5] = e.confidence * 200.0 - 100.0;
+        row[10] = e.debt * 1_150_000.0;
+        self.econ_hist.push(row);
+        if self.econ_hist.len() > 4 {
+            let drop = self.econ_hist.len() - 4;
+            self.econ_hist.drain(0..drop);
+        }
+        let Some(nets) = &self.nets else { return };
+        let Some(net) = &nets.economy else { return };
+        if self.econ_hist.len() < 4 {
+            return;
+        }
+        // x = lag0..3, each 13 series (lag0 = most recent).
+        let mut x = vec![0.0f32; 52];
+        for lag in 0..4 {
+            let rowv = &self.econ_hist[3 - lag];
+            for s in 0..13 {
+                x[lag * 13 + s] = rowv[s];
+            }
+        }
+        let pred = net.predict(&x);
+        if pred.iter().any(|v| !v.is_finite()) {
+            return;
+        }
+        // total 4-quarter change = damped reversion baseline + shrink*net residual
+        let mut ch = [0.0f32; 12];
+        for j in 0..12 {
+            let level = x[j];
+            ch[j] = self.econ_kappa[j] * (self.econ_mu[j] - level) + self.econ_alpha[j] * pred[j];
+        }
+        // Convert to per-quarter drift targets (damped 0.5, clipped).
+        self.economy.drift_growth = (0.5 * ch[0] * 4.0 / 100.0).clamp(-0.01, 0.01);
+        self.economy.drift_inflation = (0.5 * ch[2] / 100.0).clamp(-0.02, 0.02);
+        self.economy.drift_unemployment = (0.5 * ch[3] / 100.0).clamp(-0.015, 0.015);
     }
 
     pub fn current_approval(&self) -> f32 {
@@ -341,12 +452,12 @@ impl Simulation {
         let mut s = String::new();
         s.push_str("# Civis — country and party profiles\n\n");
         s.push_str(&format!(
-            "**Republic of Civis.** 380,000 people, six regions: {}. Capital: Crownburg. \
+            "**The Netherlands.** 18.1 million people, twelve provinces: {}. Capital: Den Haag. \
              A parliamentary democracy with a 150-seat Chamber, a 75-seat Senate elected by \
              regional councils, a 12-person cabinet, and King Alderic II.\n\n",
             REGIONS.join(", ")
         ));
-        s.push_str(&format!("**Newspaper.** The Civis Gazette, {} initial subscribers.\n\n", self.press.subscribers as u32));
+        s.push_str(&format!("**Newspaper.** De Civis Gazette, {} initial subscribers.\n\n", self.press.subscribers as u32));
         s.push_str("## Founding parties\n\n");
         for p in &self.parties {
             s.push_str(&format!(
@@ -736,7 +847,7 @@ impl Simulation {
                 bank.push("The issue has become a test of character as much as policy, with both camps claiming the momentum.".to_string());
             }
             "World" => {
-                bank.push("Diplomats in Crownburg say the government is watching the talks closely, aware that small open economies feel foreign shocks first.".to_string());
+                bank.push("Diplomats in The Hague say the government is watching the talks closely, aware that small open economies feel foreign shocks first.".to_string());
                 bank.push("The Union's briefing note warns member states to expect pressure on trade and energy prices.".to_string());
                 bank.push("Foreign ministry officials said they were in contact with allies, though details of the talks remain confidential.".to_string());
             }
@@ -1192,6 +1303,7 @@ impl Simulation {
         let approval_before = self.current_approval();
         // Dawn: economy.
         self.economy.step(&mut self.rng.derive(100 + day as u64), &self.policy, approval_before / 100.0);
+        self.econ_net_hook(day);
         let econ_appr = self.economy.approval_index();
         // 1. Campaign decision and effect (before the paper is made so campaigns show in it).
         if campaign && day < self.next_election_day {

@@ -1,3 +1,4 @@
+mod checkpoint;
 mod corpus;
 mod economy;
 mod editor;
@@ -9,6 +10,7 @@ mod people;
 mod press;
 mod rng;
 mod scenario;
+mod sha256;
 mod simulation;
 mod web;
 mod world;
@@ -39,6 +41,8 @@ fn usage() {
            --day-seconds N          seconds per simulated day (accepts decimals; default 90)\n\
            --corpus PATH            headline TSV (default data/headlines.tsv or built-in)\n\
            --scenario PATH          seed scenario JSON (default data/nl/scenario/seed_2026-12-25.json)\n\
+           --pretrained DIR         checkpoint dir (default data/nl/models if present)\n\
+           --no-pretrained          ablation: ignore pretrained checkpoints\n\
            --help                   this text\n\n\
          SUBCOMMANDS:\n\
            gen-corpus [--out PATH]  write the 10,000-line headline corpus to data/headlines.tsv\n\
@@ -159,6 +163,12 @@ fn main() {
                     cfg.scenario = Some(PathBuf::from(v));
                 }
             }
+            "--pretrained" => {
+                if let Some(v) = next(&mut i) {
+                    cfg.pretrained = Some(PathBuf::from(v));
+                }
+            }
+            "--no-pretrained" => cfg.no_pretrained = true,
             "--help" | "-h" => {
                 usage();
                 return;
