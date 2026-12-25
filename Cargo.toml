@@ -1,0 +1,13 @@
+[package]
+name = "civis"
+version = "0.1.0"
+edition = "2021"
+description = "Civis: a small fictional democracy simulated day by day in Rust"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

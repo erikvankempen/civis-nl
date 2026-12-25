@@ -1,0 +1,360 @@
+//! The micro-population: 4,000 weighted citizens with sentiment rules.
+
+use crate::parties::Party;
+use crate::press::Story;
+use crate::rng::Rng;
+use crate::world::{NISSUES, NPARTIES, NREGIONS, REGIONS, REGION_POP};
+
+#[derive(Clone)]
+pub struct Citizen {
+    pub id: u32,
+    pub weight: f32,
+    pub age: u16,
+    pub region: u8,
+    pub education: u8,
+    pub income_decile: u8,
+    pub sector: u8,
+    pub union_member: bool,
+    pub renter: bool,
+    pub openness: f32,
+    pub conscientiousness: f32,
+    pub extraversion: f32,
+    pub agreeableness: f32,
+    pub neuroticism: f32,
+    pub media: u8, // 0 paper subscriber, 1 online, 2 social-first, 3 tv, 4 foreign
+    pub salience: [f32; NISSUES],
+    pub position: [f32; NISSUES],
+    pub affinity: [f32; NPARTIES],
+    pub leader_warmth: [f32; NPARTIES],
+    pub trust_gov: f32,
+    pub trust_press: f32,
+    pub satisfaction: f32,
+    pub anger: f32,
+    pub hope: f32,
+    pub fear: f32,
+    pub turnout: f32,
+    pub habit_party: i8,
+    pub econ_perception: f32,
+    pub censorship_awareness: f32,
+}
+
+impl Citizen {
+    /// Probability of voting for each party, from affinities, leader warmth and a campaign shift.
+    pub fn vote_probs(&self, campaign_effect: &[f32; NPARTIES]) -> [f32; NPARTIES] {
+        let mut utility = [0.0f32; NPARTIES];
+        let mut max = f32::NEG_INFINITY;
+        for p in 0..NPARTIES {
+            let mut u = self.affinity[p] + 0.28 * self.leader_warmth[p] + campaign_effect[p];
+            if self.habit_party == p as i8 {
+                u += 0.35;
+            }
+            if self.neuroticism > 0.1 && self.fear > 0.5 {
+                u += 0.10 * (self.trust_gov - 0.5);
+            }
+            utility[p] = u;
+            if u > max {
+                max = u;
+            }
+        }
+        let mut probs = [0.0f32; NPARTIES];
+        let mut sum = 0.0;
+        for p in 0..NPARTIES {
+            let e = ((utility[p] - max) / 0.35).exp();
+            probs[p] = e;
+            sum += e;
+        }
+        for x in probs.iter_mut() {
+            *x /= sum.max(1e-9);
+        }
+        probs
+    }
+
+    fn apply_story(&mut self, s: &Story, rng: &mut Rng) {
+        let attention = 0.55 + 0.25 * self.openness + 0.15 * self.salience[s.topic];
+        let scale = (0.04 * attention).clamp(0.005, 0.12);
+        // Salience of the covered topic rises.
+        self.salience[s.topic] = (self.salience[s.topic] + scale).min(3.0);
+        // Government evaluation moves with the tone of the story.
+        self.trust_gov = (self.trust_gov + 0.018 * s.tone_gov * attention).clamp(0.0, 1.0);
+        if s.tone_gov < -0.3 {
+            self.anger = (self.anger + 0.010 * attention).clamp(0.0, 1.0);
+        }
+        if s.tone_gov > 0.3 {
+            self.hope = (self.hope + 0.008 * attention).clamp(0.0, 1.0);
+        }
+        if let Some(p) = s.target_party {
+            if p < NPARTIES {
+                let cred = 0.5 + 0.5 * self.trust_press;
+                self.affinity[p] = (self.affinity[p] + 0.030 * s.tone_target * attention * cred)
+                    .clamp(0.0, 1.6);
+                self.leader_warmth[p] =
+                    (self.leader_warmth[p] + 0.020 * s.tone_target * attention).clamp(0.0, 1.5);
+            }
+        }
+        if s.section == "Scandal" && rng.chance(0.05 * attention) {
+            self.trust_press = (self.trust_press - 0.01).clamp(0.0, 1.0);
+        }
+    }
+}
+
+pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Citizen> {
+    let weight = 380_000.0 / n as f32;
+    let mut out = Vec::with_capacity(n);
+    for id in 0..n {
+        let region = rng.weighted(&REGION_POP) as u8;
+        let age = 18 + rng.below(73) as u16;
+        let education = match rng.below(100) {
+            0..=34 => 0,
+            35..=69 => 1,
+            70..=89 => 2,
+            _ => 3,
+        };
+        let income_decile = (rng.below(10) as u8).min(9);
+        let sector = rng.below(11) as u8;
+        let union_member = rng.chance(if matches!(sector, 2 | 4 | 8 | 9) { 0.4 } else { 0.15 });
+        let renter = rng.chance(if age < 35 { 0.65 } else { 0.35 });
+        let openness = rng.range_f32(0.1, 0.95);
+        let conscientiousness = rng.range_f32(0.1, 0.95);
+        let extraversion = rng.range_f32(0.1, 0.95);
+        let agreeableness = rng.range_f32(0.1, 0.95);
+        let neuroticism = rng.range_f32(0.1, 0.95);
+        let media = match rng.below(100) {
+            0..=14 => 0,
+            15..=44 => 1,
+            45..=74 => 2,
+            75..=89 => 3,
+            _ => 4,
+        };
+        let mut salience = [0.0f32; NISSUES];
+        for s in salience.iter_mut() {
+            *s = 0.35 + rng.f32() * 0.8;
+        }
+        // A left-right latent orientation and issue-specific noise.
+        let lr = rng.gauss() * 0.22; // free of personal party labels
+        let mut position = [50.0f32; NISSUES];
+        for j in 0..NISSUES {
+            // Higher position = more public/progressive on most axes.
+            position[j] = (50.0 + 28.0 * lr + rng.gauss() * 10.0).clamp(0.0, 100.0);
+        }
+        let mut affinity = [0.0f32; NPARTIES];
+        for (p, party) in parties.iter().enumerate() {
+            let mut dist2 = 0.0;
+            for j in 0..NISSUES {
+                let d = position[j] - party.positions[j];
+                dist2 += d * d * (0.5 + salience[j] * 0.5);
+            }
+            let dist = (dist2 / NISSUES as f32).sqrt();
+            affinity[p] = ((1.0 - dist / 68.0).clamp(0.02, 1.0)).powf(1.35)
+                * (0.85 + rng.f32() * 0.3);
+        }
+        let habit_party = if rng.chance(0.55) {
+            let best = affinity
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.total_cmp(b.1))
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            best as i8
+        } else {
+            -1
+        };
+        let leader_warmth = [
+            affinity[0] * 0.8 + 0.08,
+            affinity[1] * 0.8 + 0.08,
+            affinity[2] * 0.8 + 0.08,
+            affinity[3] * 0.8 + 0.08,
+            affinity[4] * 0.8 + 0.08,
+            affinity[5] * 0.8 + 0.08,
+            affinity[6] * 0.8 + 0.08,
+        ];
+        let trust_press = 0.48 + 0.25 * (1.0 - neuroticism * 0.4) + rng.gauss() * 0.08;
+        let turnout = (0.55 + 0.25 * education as f32 * 0.33 + 0.2 * conscientiousness
+            - 0.1 * (1.0 - age as f32 / 90.0) * 0.0)
+            .clamp(0.35, 0.95);
+        out.push(Citizen {
+            id: id as u32,
+            weight,
+            age,
+            region,
+            education,
+            income_decile,
+            sector,
+            union_member,
+            renter,
+            openness: openness.clamp(0.0, 1.0),
+            conscientiousness: conscientiousness.clamp(0.0, 1.0),
+            extraversion: extraversion.clamp(0.0, 1.0),
+            agreeableness: agreeableness.clamp(0.0, 1.0),
+            neuroticism: neuroticism.clamp(0.0, 1.0),
+            media,
+            salience,
+            position,
+            affinity,
+            leader_warmth,
+            trust_gov: (0.50 + rng.gauss() * 0.08).clamp(0.0, 1.0),
+            trust_press: trust_press.clamp(0.0, 1.0),
+            satisfaction: (0.50 + rng.gauss() * 0.08).clamp(0.0, 1.0),
+            anger: rng.range_f32(0.05, 0.25),
+            hope: rng.range_f32(0.3, 0.7),
+            fear: rng.range_f32(0.1, 0.35),
+            turnout,
+            habit_party,
+            econ_perception: 0.5,
+            censorship_awareness: rng.range_f32(0.0, 0.2),
+        });
+    }
+    out
+}
+
+/// Weighted poll share for each party (soft probability across all citizens).
+pub fn support_shares(citizens: &[Citizen], parties: &[Party]) -> [f32; NPARTIES] {
+    let campaign = [0.0f32; NPARTIES];
+    let mut shares = [0.0f32; NPARTIES];
+    let mut total = 0.0f32;
+    for c in citizens {
+        let probs = c.vote_probs(&campaign);
+        let weight = c.weight * c.turnout;
+        for p in 0..NPARTIES {
+            shares[p] += weight * probs[p];
+        }
+        total += weight;
+    }
+    for s in shares.iter_mut() {
+        *s /= total.max(1e-9);
+    }
+    // Blend a little of the party's own baseline less; the model is citizens.
+    let _ = parties;
+    shares
+}
+
+pub fn regional_shares(citizens: &[Citizen]) -> [[f32; NPARTIES]; NREGIONS] {
+    let mut out = [[0.0f32; NPARTIES]; NREGIONS];
+    let mut totals = [0.0f32; NREGIONS];
+    let campaign = [0.0f32; NPARTIES];
+    for c in citizens {
+        let r = c.region as usize;
+        let probs = c.vote_probs(&campaign);
+        let w = c.weight * c.turnout;
+        for p in 0..NPARTIES {
+            out[r][p] += w * probs[p];
+        }
+        totals[r] += w;
+    }
+    for r in 0..NREGIONS {
+        for p in 0..NPARTIES {
+            out[r][p] /= totals[r].max(1e-9);
+        }
+    }
+    out
+}
+
+pub fn mean_trust(citizens: &[Citizen]) -> f32 {
+    let mut num = 0.0;
+    let mut den = 0.0;
+    for c in citizens {
+        num += c.weight * c.trust_gov;
+        den += c.weight;
+    }
+    num / den.max(1e-9)
+}
+
+pub fn mean_metric(citizens: &[Citizen], f: impl Fn(&Citizen) -> f32) -> f32 {
+    let mut num = 0.0;
+    let mut den = 0.0;
+    for c in citizens {
+        num += c.weight * f(c);
+        den += c.weight;
+    }
+    num / den.max(1e-9)
+}
+
+/// One day of reading, lived experience, conversation and appraisal.
+pub fn citizen_day(
+    citizens: &mut [Citizen],
+    stories: &[Story],
+    extra: &[Story],
+    economy_approval: f32,
+    _day: u32,
+    blank_notice: bool,
+    rng: &mut Rng,
+) {
+    let n = citizens.len().max(1);
+    for i in 0..citizens.len() {
+        let talk = rng.chance(0.35);
+        let j = rng.below(n);
+        let other = if talk && j != i {
+            Some(citizens[j].clone())
+        } else {
+            None
+        };
+        let c = &mut citizens[i];
+        // Copy the campaign-free probabilities; reading is by media diet.
+        let read_n = match c.media {
+            0 => 4,
+            1 => 3,
+            2 => 2,
+            3 => 1,
+            _ => 1,
+        };
+        let pool: &[Story] = if c.media == 4 && !extra.is_empty() {
+            extra
+        } else {
+            stories
+        };
+        if !pool.is_empty() {
+            for k in 0..read_n {
+                // Front-page stories are read first; some random skipping.
+                let idx = (k + rng.below(pool.len().min(3).max(1))) % pool.len();
+                if rng.chance(0.72) {
+                    // Borrowing: Story is plain data, clone cheaply enough.
+                    let s = pool[idx].clone();
+                    c.apply_story(&s, rng);
+                }
+            }
+        }
+        // Lived experience anchors opinion to the economy, with reversion to a baseline.
+        let lived = economy_approval - 0.5;
+        let baseline_trust = 0.38 + 0.20 * economy_approval;
+        c.trust_gov = (c.trust_gov + 0.02 * (baseline_trust - c.trust_gov)
+            + 0.002 * lived)
+            .clamp(0.0, 1.0);
+        c.econ_perception = (c.econ_perception + 0.02 * (economy_approval - c.econ_perception))
+            .clamp(0.0, 1.0);
+        c.satisfaction = (c.satisfaction + 0.004 * lived).clamp(0.0, 1.0);
+        c.anger = (c.anger * 0.985 + 0.002).clamp(0.0, 1.0);
+        c.hope = (c.hope * 0.99 + 0.005).clamp(0.0, 1.0);
+        c.fear = (c.fear * 0.99 + 0.002).clamp(0.0, 1.0);
+        if c.anger > 0.55 && rng.chance(0.01) {
+            c.trust_gov = (c.trust_gov - 0.02).clamp(0.0, 1.0);
+        }
+        // Word of mouth with a random fellow citizen.
+        if let Some(o) = other {
+            c.trust_gov = (c.trust_gov + 0.03 * (o.trust_gov - c.trust_gov)).clamp(0.0, 1.0);
+            let other_topic = (rng.below(NISSUES)) as usize;
+            c.salience[other_topic] =
+                (c.salience[other_topic] + 0.015 * (0.5 + c.agreeableness)).min(3.0);
+            let _ = o.media;
+        }
+        // Censorship is noticed mainly by the connected, educated and suspicious.
+        if blank_notice {
+            let p = 0.12 + 0.12 * c.education as f32 + 0.18 * ((c.media == 4) as i32 as f32);
+            if rng.chance(p) {
+                c.censorship_awareness = (c.censorship_awareness + 0.10).clamp(0.0, 1.0);
+                c.trust_press = (c.trust_press - 0.035).clamp(0.0, 1.0);
+                c.trust_gov = (c.trust_gov - 0.025).clamp(0.0, 1.0);
+                c.anger = (c.anger + 0.04).clamp(0.0, 1.0);
+            }
+        }
+        // Slight normalisation of salience so it stays bounded.
+        let sum: f32 = c.salience.iter().sum();
+        if sum > 22.0 {
+            for s in c.salience.iter_mut() {
+                *s *= 22.0 / sum;
+            }
+        }
+    }
+}
+
+pub fn region_name(r: u8) -> &'static str {
+    REGIONS[r as usize % NREGIONS]
+}

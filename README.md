@@ -1,0 +1,82 @@
+# Civis
+
+Civis is a small fictional democracy simulated one day at a time in Rust. A population of
+380,000 is represented by 4,000 weighted micro-citizens; seven parties compete in national
+list elections; a prime minister and cabinet are formed by coalition bargaining; parliament
+passes laws and changes policy; a single newspaper, *The Civis Gazette*, decides what the
+population sees; and a government can pressure, censor or capture it. The plan is in
+[`PLAN.md`](PLAN.md).
+
+This repository is the first implementation (v0.1): a complete, runnable daily loop with
+deterministic rules and online-learning neural networks, no external crates.
+
+## Build and run
+
+```bash
+cargo build --release
+cargo run --release -- --days 365 --seed 2027
+```
+
+Outputs land in `runs/seed2027/` (or `--out DIR`):
+
+- `journal.md` — daily human-readable digest
+- `editions/YYYY-MM-DD.md` — the Gazette as citizens receive it
+- `profiles.md` — country, parties, regions, initial policy
+- `almanac.md` — end-of-run summary
+- `events.jsonl`, `opinion.jsonl`, `politics.jsonl`, `elections.jsonl`, `learning.jsonl`
+- `editions/` includes blank-column notices when censorship is visible
+
+Useful flags:
+
+```
+--seed N                  RNG seed (default 2027)
+--days N                  simulated days (default 365)
+--population N            micro-citizens (default 4000)
+--out DIR                 output directory
+--first-election-day N    first national election day (default 45)
+--lr F                    neural learning rate (default 0.002)
+--no-censor               switch off censorship (ablation)
+--freeze-nets             freeze all neural learning (ablation)
+--quiet                   no progress lines
+```
+
+## What the first version implements
+
+- **Population:** 4,000 weighted citizens with region, age, income, media diet, personality,
+  16 issue saliences and party affinities. Daily reading, lived experience, peer talk, mood,
+  censorship detection and election voting.
+- **Elections:** single nationwide constituency, national party lists, D'Hondt, no threshold,
+  preference votes with a 25% electoral-quota rule, and regional councils (45 seats per
+  region) every four years at the midterm, which then elect the 36-member Senate by D'Hondt.
+- **Government:** 120-seat Chamber, coalition search over minimal-winning and surplus
+  coalitions, a 12-portfolio cabinet, a policy agreement, approval, censure and snap
+  elections.
+- **Legislation:** the cabinet proposes bills that move one of 16 policy axes toward its
+  agreement; Chamber and Senate votes; passed bills move the policy state.
+- **Economy:** growth, inflation, unemployment, debt and confidence responding to policy and
+  approval, with feedback into citizens' trust.
+- **Newspaper and censorship:** story candidates from the economy, politics, campaigns,
+  scandals, a foreign wire and human-interest items; editor selection; government
+  suppression with visible blank columns; press-freedom and democracy indices.
+- **Neural layer:** per-party focus-issue and tone policy networks (24→96→64→16/5, Adam,
+  policy-gradient REINFORCE) and six regional supervised forecast nets. All updates are
+  logged to `learning.jsonl`; every network is seeded from the run seed.
+- **Determinism:** all random streams are derived from `(seed, subsystem, day)`; a replay of
+  the same seed produces byte-identical journals (tested).
+
+## Tests
+
+```bash
+cargo test
+```
+
+Covers deterministic replay, D'Hondt allocation, coalition majority and cabinet size, economy
+bounds, MLP finite-difference gradient checks, supervised learning, policy-gradient direction
+and a 120-day integration run with invariants.
+
+## Roadmap (from PLAN.md)
+
+The plan describes more than this first cut: the full editor and censor-directorate policy
+nets, party splits and new-party founding, regional election campaigns, scandals and
+investigations, constitutional court and backsliding ladder, a live dashboard, live pacing
+(1 in-world day per 2 minutes), systemd deployment on N-1 and large multi-seed experiments.
