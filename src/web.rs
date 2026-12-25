@@ -40,20 +40,60 @@ fn read_file(path: &PathBuf) -> Option<String> {
 
 fn handle(stream: &mut TcpStream, run_dir: &PathBuf) -> std::io::Result<()> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let mut raw: Vec<u8> = Vec::new();
     let mut buf = [0u8; 4096];
     let n = stream.read(&mut buf)?;
-    let req = String::from_utf8_lossy(&buf[..n]);
+    raw.extend_from_slice(&buf[..n]);
+    // Read any remaining body for POST requests (Content-Length, capped).
+    let head_end = raw.windows(4).position(|w| w == b"\r\n\r\n");
+    if let Some(he) = head_end {
+        let head = String::from_utf8_lossy(&raw[..he]).to_string();
+        let cl = head
+            .lines()
+            .find_map(|l| {
+                let lower = l.to_lowercase();
+                if lower.starts_with("content-length:") {
+                    l.split(':').nth(1).and_then(|v| v.trim().parse::<usize>().ok())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(0)
+            .min(16384);
+        while raw.len() < he + 4 + cl {
+            match stream.read(&mut buf) {
+                Ok(0) => break,
+                Ok(k) => raw.extend_from_slice(&buf[..k]),
+                Err(_) => break,
+            }
+        }
+    }
+    let req = String::from_utf8_lossy(&raw).to_string();
     let first = req.lines().next().unwrap_or("");
     let mut parts = first.split_whitespace();
     let method = parts.next().unwrap_or("GET");
     let path_raw = parts.next().unwrap_or("/");
     let path = path_raw.split('?').next().unwrap_or("/");
+    let body_text = match req.find("\r\n\r\n") {
+        Some(i) => req[i + 4..].to_string(),
+        None => String::new(),
+    };
+    if method == "POST" {
+        if path != "/api/control" {
+            return respond(stream, 405, "text/plain", "method not allowed");
+        }
+        return handle_control_post(stream, run_dir, &body_text);
+    }
     if method != "GET" && method != "HEAD" {
         return respond(stream, 405, "text/plain", "method not allowed");
     }
     let (status, ctype, body): (u16, &str, String) = match path {
         "/" | "/index.html" => (200, "text/html; charset=utf-8", INDEX_HTML.to_string()),
         "/health" => (200, "text/plain", "ok".to_string()),
+        "/api/control" => match read_file(&run_dir.join("directives.json")) {
+            Some(s) => (200, "application/json", s),
+            None => (200, "application/json", "{\"day\":0,\"active\":[],\"note\":\"\"}".to_string()),
+        },
         "/api/state" => match read_file(&run_dir.join("web/state.json")) {
             Some(s) => (200, "application/json", s),
             None => (200, "application/json", "{\"starting\":true}".to_string()),
@@ -101,11 +141,41 @@ fn handle(stream: &mut TcpStream, run_dir: &PathBuf) -> std::io::Result<()> {
     respond(stream, status, ctype, &body)
 }
 
+/// Validate a control command and append it to `control.jsonl` for the simulation loop.
+fn handle_control_post(stream: &mut TcpStream, run_dir: &PathBuf, body: &str) -> std::io::Result<()> {
+    let line = body.trim();
+    if line.is_empty() || line.len() > 16000 {
+        return respond(stream, 400, "application/json", "{\"ok\":false,\"error\":\"empty or too large\"}");
+    }
+    match crate::control::parse_cmd(line) {
+        Ok(_) => {
+            let path = run_dir.join(crate::control::CONTROL_FILE);
+            let mut f = match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                Ok(f) => f,
+                Err(e) => {
+                    return respond(stream, 500, "text/plain", &format!("cannot write control queue: {e}"));
+                }
+            };
+            use std::io::Write as _;
+            f.write_all(format!("{line}\n").as_bytes())?;
+            respond(stream, 200, "application/json", "{\"ok\":true}")
+        }
+        Err(e) => respond(
+            stream,
+            400,
+            "application/json",
+            &format!("{{\"ok\":false,\"error\":\"{}\"}}", e.replace('"', "'")),
+        ),
+    }
+}
+
 fn respond(stream: &mut TcpStream, status: u16, ctype: &str, body: &str) -> std::io::Result<()> {
     let reason = match status {
         200 => "OK",
         404 => "Not Found",
+        400 => "Bad Request",
         405 => "Method Not Allowed",
+        500 => "Internal Server Error",
         _ => "Error",
     };
     let head = format!(
@@ -292,18 +362,38 @@ svg{display:block}
 .cmp-group .bar .track{height:10px}
 .cmp-group .bar .fill{height:10px}
 .footer{font-family:system-ui,sans-serif;font-size:11px;color:var(--muted);margin-top:30px;text-align:center}
+.ctl-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:820px){.ctl-grid{grid-template-columns:1fr}}
+.ctl button{font-family:system-ui,sans-serif;font-size:12px;border:1px solid var(--ink);background:rgba(255,255,255,.5);padding:6px 10px;cursor:pointer;margin:3px 4px 3px 0}
+.ctl button:hover{background:var(--ink);color:var(--paper)}
+.ctl button.danger{border-color:var(--red);color:var(--red)}
+.ctl button.danger:hover{background:var(--red);color:#fff}
+.ctl label{font-family:system-ui,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin:8px 0 2px}
+.ctl select,.ctl input{font-family:system-ui,sans-serif;font-size:13px;padding:4px 6px;border:1px solid var(--rule);background:#fff;max-width:100%}
+.ctl select[multiple]{min-height:110px;width:100%}
+.active-dir{border:1px solid var(--rule);padding:8px 10px;margin-bottom:8px;font-family:system-ui,sans-serif;font-size:12px;background:rgba(255,255,255,.4)}
+.active-dir b{font-size:13px}
+.chamber-row{display:grid;grid-template-columns:56px 1fr 40px;gap:6px;align-items:center;font-family:system-ui,sans-serif;font-size:11px;margin:3px 0}
+.chamber-row .track{height:10px;background:#e6ddcd;display:block}
+.chamber-row .fill{height:10px;display:block}
+.chamber-row .n{text-align:right;font-variant-numeric:tabular-nums}
+.chamber-head{font-family:Georgia,serif;font-size:18px;font-weight:600;margin:4px 0 2px}
+.bill-row{font-family:system-ui,sans-serif;font-size:12px;border-bottom:1px dotted var(--rule);padding:5px 0}
+.badge{display:inline-block;font-family:system-ui,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:99px;border:1px solid var(--rule);margin-right:5px}
+.badge.ok{color:#2e7d32;border-color:#2e7d32}.badge.bad{color:var(--red);border-color:var(--red)}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <div class="mast">De Civis Gazette</div>
-  <div class="sub" id="sub">Live from the Republic of Civis</div>
+  <div class="sub" id="sub">Live from the Netherlands</div>
 </header>
 <nav class="tabs" id="tabs">
   <a href="#gazette" data-tab="gazette">Gazette</a>
   <a href="#dashboard" data-tab="dashboard">Dashboard</a>
   <a href="#regions" data-tab="regions">Regions</a>
+  <a href="#control" data-tab="control">Control centre</a>
 </nav>
 <section class="tab" id="tab-gazette">
   <div id="app">
@@ -319,6 +409,9 @@ svg{display:block}
 <section class="tab" id="tab-regions" hidden>
   <div id="regions-content"><div class="kicker">Loading the regional view…</div></div>
 </section>
+<section class="tab" id="tab-control" hidden>
+  <div id="control-content"><div class="kicker">Loading the control centre…</div></div>
+</section>
 <div class="footer">De Civis Gazette is a simulation. Every citizen, party, headline and crisis is generated by the Civis model in Rust (Netherlands scenario). Truth Desk is not shown.</div>
 </div>
 <div id="spectrum-modal" class="modal" hidden>
@@ -328,7 +421,7 @@ svg{display:block}
   </div>
 </div>
 <script>
-const COLORS={CDU:'#1f4e79',SDP:'#b22222',FL:'#2e7d8f',GA:'#2e7d32',PPR:'#6a1b9a',RA:'#b8860b',WF:'#c62828'};
+const COLORS={VVD:'#1f4e79',PVV:'#0b6fb8',CDA:'#2e7d32',D66:'#2e8b57',PRO:'#b22222',JA21:'#33658a',FvD:'#8e1b3a',BBB:'#7cb342',CU:'#00a5b5',DENK:'#00838f',PvdD:'#1b5e20',SGP:'#d4761b',SP:'#c62828','50PLUS':'#8e44ad',Volt:'#6a1b9a'};
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function getState(){const r=await fetch('/api/state',{cache:'no-store'});return r.json();}
 async function getLines(u){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)return [];const t=await r.text();return t.split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean)}catch(e){return []}}
@@ -345,7 +438,7 @@ function deltaHtml(v,fmtFn){if(!isFinite(v))return '<span class="flat">—</span
 function bars(parties){let out='';for(const p of parties){const pct=(p.poll*100);out+=`<div class="bar"><span class="nm">${esc(p.abbr)}</span><button class="info-btn" data-party="${esc(p.abbr)}" title="Where ${esc(p.abbr)} stands on the political spectrum" aria-label="Where ${esc(p.abbr)} stands on the political spectrum"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg></button><span class="track"><span class="fill" style="width:${Math.min(100,pct*2.5)}%;background:${COLORS[p.abbr]||'#555'}"></span></span><span class="pc">${pct.toFixed(1)}%</span></div>`;}return out;}
 function activateTab(){
   let name=(location.hash||'#gazette').replace('#','');
-  if(!['gazette','dashboard','regions'].includes(name))name='gazette';
+  if(!['gazette','dashboard','regions','control'].includes(name))name='gazette';
   document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('active',a.dataset.tab===name));
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
@@ -366,8 +459,8 @@ function renderGazette(s,politics,events){
       <div class="card"><h2>Recent wire</h2><ul class="news" id="feed"></ul></div>
     </div>
     <aside>
-      <div class="card"><h2>Who governs</h2>${gov}</div>
-      <div class="card"><h2>Poll watch</h2>${bars(s.parties)}<div class="small">Seats: ${s.parties.map(p=>p.abbr+' '+p.seats).join(' · ')} · tap an info icon for the party's place on the political spectrum</div></div>
+      <div class="card"><h2>Who governs</h2>${gov}<div class="small" style="margin-top:6px">Tweede Kamer: cabinet ${s.chamber?s.chamber.govt_seats:'?'}/${s.chamber?s.chamber.total:150} · Eerste Kamer: cabinet ${s.senate?s.senate.govt_seats:'?'}/${s.senate?s.senate.total:75}</div></div>
+      <div class="card"><h2>Poll watch</h2>${bars(s.parties)}<div class="small">Tweede Kamer seats: ${s.parties.map(p=>p.abbr+' '+p.seats).join(' · ')} · tap an info icon for the party's place on the political spectrum</div></div>
       <div class="card"><h2>Economy</h2><div class="stats">
         <div class="stat"><b>${(s.economy.growth*100).toFixed(1)}%</b><span>Growth</span></div>
         <div class="stat"><b>${(s.economy.inflation*100).toFixed(1)}%</b><span>Inflation</span></div>
@@ -378,7 +471,7 @@ function renderGazette(s,politics,events){
         <div class="stat"><b>${s.democracy.toFixed(0)}</b><span>Democracy Index</span></div>
         <div class="stat"><b>${s.press_freedom.toFixed(0)}</b><span>Press Freedom</span></div>
       </div><div class="small">Gazette subscribers ${Math.round(s.press.subscribers).toLocaleString()} · trust ${s.press.trust.toFixed(2)} · censored ${s.press.censored_total}</div></div>
-      <div class="card"><h2>Next election</h2><div class="small">Day ${s.next_election_day} · ${s.next_election_day>s.day?`${s.next_election_day-s.day} days to go`:'polling day'}</div></div>
+      <div class="card"><h2>Two clocks</h2><div class="small">Tweede Kamer election day ${s.chamber?s.chamber.next_election_day:s.next_election_day} · ${s.next_election_day>s.day?`${s.next_election_day-s.day} days to go`:'polling day'}<br>Provincial election (new Eerste Kamer) day ${s.senate?s.senate.next_election_day:'?'} · ${s.senate&&s.senate.next_election_day>s.day?`${s.senate.next_election_day-s.day} days to go`:''}</div></div>
     </aside>
   </div>`;
   const feed=document.getElementById('feed');
@@ -444,6 +537,7 @@ function renderDashboard(s,politics,economy,elections,events){
   }
   polls+=`<div class="small" style="margin-top:8px">Δ poll is the change in percentage points since the previous weekly poll. Δ elec is the current poll minus the party's vote share at the last national election. Seats are the current Chamber seats.</div>`;
   html+=`<div class="card" id="dash-polls"><h2>Polling results</h2>${polls}</div>`;
+  html+=`<div class="card" id="dash-chambers"><h2>Tweede Kamer and Eerste Kamer</h2>${chambersHtml(s)}</div>`;
   const feed=events.slice(-5).reverse().map(e=>`<li><b>Day ${e.day} — ${esc(e.date)}</b><p>${esc(e.lead)}</p></li>`).join('');
   html+=`<div class="card"><h2>Latest front pages</h2><ul class="news">${feed}</ul></div>`;
   document.getElementById('dashboard-content').innerHTML=html;
@@ -494,17 +588,101 @@ function renderRegions(s,hist){
     </div>
     <div class="reg-grid">${cards}</div>`;
 }
+function chamberBlock(s, block, kind){
+  if(!block||!block.seats)return '';
+  const seats=block.seats.map((n,i)=>({n,i})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+  const max=Math.max(1,...seats.map(x=>x.n));
+  let rows='';
+  for(const x of seats){
+    const p=s.parties[x.i]||{abbr:'P'+x.i};
+    rows+=`<div class="chamber-row"><span>${esc(p.abbr)}</span><span class="track"><span class="fill" style="width:${(x.n/max*100).toFixed(1)}%;background:${COLORS[p.abbr]||'#555'}"></span></span><span class="n">${x.n}</span></div>`;
+  }
+  const who=kind==='house'?'Directly elected nationwide (D’Hondt, no threshold) — initiates and amends bills, budget, censure and confidence.':'Elected by the twelve Provinciale Staten (stemwaarde) — reviews bills passed by the House; no amendments, no confidence votes.';
+  return `<div class="chamber-head">${esc(block.name)} · ${block.total} seats</div>
+    <div class="small">Majority ${block.majority} · cabinet ${block.govt_seats}/${block.total} · ${who}</div>
+    <div style="margin-top:6px">${rows}</div>`;
+}
+function chambersHtml(s){
+  if(!s.chamber||!s.senate)return '<div class="small">Chamber data not available.</div>';
+  const bills=(s.bills||[]).map(b=>`<div class="bill-row"><span class="badge">${b.stage==='house'?'Tweede Kamer':'Eerste Kamer'}</span>${b.passed?'<span class="badge ok">passed</span>':'<span class="badge bad">rejected</span>'} <b>Day ${b.day}</b> — ${esc(b.title)}<div class="small">${esc(b.issue_name)} · ${b.yes} votes in favour</div></div>`).join('')||'<div class="small">No bills yet.</div>';
+  return chamberBlock(s,s.chamber,'house')+`<div style="height:14px"></div>`+chamberBlock(s,s.senate,'senate')+`<div style="height:10px"></div><div class="small">Pipeline: a bill passes the Tweede Kamer, then the Eerste Kamer reviews it 10–14 days later and can only accept or reject it whole. A Senate rejection is final (the cabinet may file a novelle). The Senate stays in office if the House is dissolved.</div><div style="margin-top:10px">${bills}</div>`;
+}
+const TOPICS=['Tax progressivity','Welfare generosity','Healthcare','Education','Pensions','Housing','Immigration','Integration','Climate & energy','Agriculture & rural','Defence & foreign policy','Law & order','Civil liberties','Regional autonomy','Data & innovation','Infrastructure'];
+const PROVINCES=['Groningen','Friesland','Drenthe','Flevoland','Overijssel','Gelderland','Utrecht','Noord-Holland','Zuid-Holland','Zeeland','Noord-Brabant','Limburg'];
+const PRESETS=[
+  {name:'Migration worsens', cmds:[{kind:'pressure',topic:6,dir:1,strength:2.5,days:180},{kind:'pressure',topic:7,dir:1,strength:1.5,days:180}]},
+  {name:'Migration eases', cmds:[{kind:'pressure',topic:6,dir:-1,strength:2,days:120}]},
+  {name:'Housing crisis', cmds:[{kind:'pressure',topic:5,dir:1,strength:2.5,days:180}]},
+  {name:'Housing eases', cmds:[{kind:'pressure',topic:5,dir:-1,strength:2,days:120}]},
+  {name:'Energy shock', cmds:[{kind:'pressure',topic:8,dir:1,strength:2.5,days:180}]},
+  {name:'Health crisis', cmds:[{kind:'pressure',topic:2,dir:1,strength:2.5,days:150}]},
+  {name:'Crime wave', cmds:[{kind:'pressure',topic:11,dir:1,strength:2.5,days:150}]},
+  {name:'Nitrogen crisis', cmds:[{kind:'pressure',topic:9,dir:1,strength:2.5,days:180}]},
+  {name:'Cost of living', cmds:[{kind:'pressure',topic:1,dir:1,strength:2,days:150},{kind:'pressure',topic:0,dir:1,strength:2,days:150}]}
+];
+async function postControl(obj){
+  try{
+    const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+    const j=await r.json().catch(()=>({ok:false,error:'bad response '+r.status}));
+    if(!j.ok)alert('Control error: '+(j.error||r.status));
+  }catch(e){alert('Control error: '+e);}
+  setTimeout(render,700);
+}
+function renderControl(s,ctl){
+  if(!s||s.starting){document.getElementById('control-content').innerHTML='<div class="kicker">Waiting for day 0…</div>';return;}
+  const active=(ctl&&ctl.active)||[];
+  const activeHtml=active.length?active.map(d=>`<div class="active-dir"><b>${esc(d.label)}</b> <span class="small">· #${d.id} · ${d.kind} · strength ${Number(d.strength).toFixed(1)} · ${d.days_left}/${d.total_days} days left${d.bill_filed?' · bill filed':''}</span><br><button data-cancel="${d.id}">Cancel</button></div>`).join(''):'<div class="small">No active directives — the world runs on the seed and the corpus.</div>';
+  const opts=TOPICS.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join('');
+  const provs=PROVINCES.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('');
+  document.getElementById('control-content').innerHTML=`
+  <div class="kicker">Control centre · day ${s.day} · ${esc(s.date)}${s.directives_active?' · '+s.directives_active+' active':''}</div>
+  <div class="card ctl"><h2>Reset</h2>
+    <button class="danger" id="ctl-reset">Reset to seed (day 0)</button>
+    <div class="small">Rebuilds the world from the seed and the pretrained checkpoints: day 0, initial polls, cabinet and economy. Current outputs are archived; active directives are cleared.</div>
+  </div>
+  <div class="card ctl"><h2>Presets</h2>
+    ${PRESETS.map((p,i)=>`<button data-preset="${i}">${esc(p.name)}</button>`).join('')}
+    <div class="small">A preset queues one or more pressure directives. Clicking again extends them.</div>
+  </div>
+  <div class="ctl-grid">
+    <div class="card ctl"><h2>Directive — world development (pressure)</h2>
+      <label for="ctl-topic">Topic</label><select id="ctl-topic">${opts}</select>
+      <label for="ctl-regions">Province scope (leave none = national; Ctrl/Cmd-click for several)</label>
+      <select id="ctl-regions" multiple>${provs}</select>
+      <label for="ctl-dir">Direction</label><select id="ctl-dir"><option value="1">Worsens</option><option value="-1">Eases</option></select>
+      <label for="ctl-strength">Strength</label><select id="ctl-strength"><option value="1">1 — mild</option><option value="2" selected>2 — noticeable</option><option value="3">3 — severe</option></select>
+      <label for="ctl-days">Duration</label><select id="ctl-days"><option value="30">30 days</option><option value="120" selected>120 days</option><option value="365">365 days</option></select>
+      <div><button id="ctl-add">Add pressure directive</button></div>
+    </div>
+    <div class="card ctl"><h2>Government decision</h2>
+      <label for="ctl-dec-topic">Topic</label><select id="ctl-dec-topic">${opts}</select>
+      <label for="ctl-dec-dir">Direction</label><select id="ctl-dec-dir"><option value="1">Push policy up</option><option value="-1">Push policy down</option></select>
+      <label for="ctl-dec-strength">Strength</label><select id="ctl-dec-strength"><option value="1">1 — cautious</option><option value="2" selected>2 — firm</option><option value="3">3 — radical</option></select>
+      <div><button id="ctl-dec">File cabinet bill</button></div>
+      <div class="small">A cabinet bill enters the Tweede Kamer at the next legislative slot, then goes to the Eerste Kamer 10–14 days later. The cabinet is a minority (66/150), so bills can fail in either chamber; a Senate rejection is final and may produce a novelle.</div>
+    </div>
+  </div>
+  <div class="card ctl"><h2>Active directives</h2>${activeHtml}
+    ${active.length?'<button id="ctl-clear">Clear all</button>':''}
+  </div>`;
+}
+function wireControl(s){
+  renderControl(s,window.__civisCtl);
+}
 async function render(){
   const s=await getState();
   window.__civisState=s;
   if(s.starting){renderGazette(s,[],[]);return;}
-  document.getElementById('sub').textContent=`${s.date} · edition no. ${s.edition_no} · Republic of Civis`;
-  const [politics,economy,events,elections,regHist]=await Promise.all([
-    getLines('/api/politics'),getLines('/api/economy'),getLines('/api/events'),getLines('/api/elections'),getLines('/api/regions-history')
+  document.getElementById('sub').textContent=`${s.date} · edition no. ${s.edition_no} · Netherlands`;
+  const [politics,economy,events,elections,regHist,ctl]=await Promise.all([
+    getLines('/api/politics'),getLines('/api/economy'),getLines('/api/events'),getLines('/api/elections'),getLines('/api/regions-history'),
+    fetch('/api/control',{cache:'no-store'}).then(r=>r.json()).catch(()=>({active:[]}))
   ]);
+  window.__civisCtl=ctl;
   renderGazette(s,politics,events);
   renderDashboard(s,politics,economy,elections,events);
   renderRegions(s,regHist);
+  renderControl(s,ctl);
   try{const r=await fetch('/api/edition',{cache:'no-store'});if(r.ok){const html=await r.text();document.getElementById('edition-body').innerHTML=html;document.getElementById('edition').style.display='block';}}catch(e){}
 }
 function econWords(v){if(v<-0.35)return 'Left';if(v<-0.12)return 'Centre-left';if(v<=0.12)return 'Centre';if(v<=0.35)return 'Centre-right';return 'Right';}
@@ -552,7 +730,24 @@ function closeSpectrum(){const m=document.getElementById('spectrum-modal');if(m)
 document.addEventListener('click',e=>{
   const info=e.target.closest('.info-btn');
   if(info){openSpectrum(info.dataset.party);return;}
-  if(e.target.closest('#modal-close')||e.target.id==='spectrum-modal'){closeSpectrum();}
+  if(e.target.closest('#modal-close')||e.target.id==='spectrum-modal'){closeSpectrum();return;}
+  const preset=e.target.closest('[data-preset]');
+  if(preset){const p=PRESETS[Number(preset.dataset.preset)];if(p){p.cmds.forEach(c=>postControl(Object.assign({cmd:'directive'},c)));}return;}
+  const cancel=e.target.closest('[data-cancel]');
+  if(cancel){postControl({cmd:'cancel',id:Number(cancel.dataset.cancel)});return;}
+  if(e.target.id==='ctl-reset'){if(confirm('Reset the world to day 0 from the seed? Active directives will be cleared.'))postControl({cmd:'reset'});return;}
+  if(e.target.id==='ctl-clear'){postControl({cmd:'clear'});return;}
+  if(e.target.id==='ctl-add'){
+    const topic=Number(document.getElementById('ctl-topic').value);
+    const regions=Array.from(document.getElementById('ctl-regions').selectedOptions).map(o=>Number(o.value));
+    postControl({cmd:'directive',kind:'pressure',topic,regions,dir:Number(document.getElementById('ctl-dir').value),strength:Number(document.getElementById('ctl-strength').value),days:Number(document.getElementById('ctl-days').value)});
+    return;
+  }
+  if(e.target.id==='ctl-dec'){
+    const topic=Number(document.getElementById('ctl-dec-topic').value);
+    postControl({cmd:'directive',kind:'decision',topic,dir:Number(document.getElementById('ctl-dec-dir').value),strength:Number(document.getElementById('ctl-dec-strength').value),days:120});
+    return;
+  }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSpectrum();});
 window.addEventListener('hashchange',activateTab);

@@ -173,7 +173,7 @@ pub fn form_government(parties: &mut [Party], day: u32, rng: &mut Rng) -> Format
 }
 
 /// A bill moves one issue toward the coalition agreement.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Bill {
     pub issue: usize,
     pub new_position: f32,
@@ -241,12 +241,19 @@ pub fn vote_senate(parties: &[Party], govt: &Government, bill: &Bill, rng: &mut 
         pos[bill.issue] = bill.new_position;
         let mut sq = p.positions;
         sq[bill.issue] = bill.old_position;
-        let mut favour = party_distance(&pos, &p.positions) < party_distance(&sq, &p.positions) + 3.0;
-        if govt.coalition.contains(&p.id) {
+        // Senators test the text as a whole and are not bound by confidence: a bill must
+        // strictly improve a party's fit, and even coalition senators can defect.
+        let mut favour = party_distance(&pos, &p.positions) < party_distance(&sq, &p.positions) + 1.0;
+        let coalition = govt.coalition.contains(&p.id);
+        if coalition {
             favour = true;
         }
         // Senators are regional and less whipped; add noise.
-        let base = if favour { 0.88 } else { 0.10 };
+        let base = if favour {
+            if coalition { 0.84 } else { 0.78 }
+        } else {
+            0.05
+        };
         let fy = p.senate_seats as f32 * (base + rng.range_f32(-0.10, 0.10)).clamp(0.0, 1.0);
         yes += fy;
     }

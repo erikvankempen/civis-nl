@@ -9,7 +9,9 @@ use crate::corpus::{self, Headline};
 use crate::economy::Economy;
 use crate::editor::{EditorNet, EDITOR_FEATURES};
 use crate::elections::{run_election, run_regional, seats_from_shares};
-use crate::government::{form_government, propose_bill, vote_chamber, vote_senate, Government};
+use crate::control::{self, Cmd, Directive, Kind};
+use crate::newsgen;
+use crate::government::{form_government, propose_bill, vote_chamber, vote_senate, Bill, Government};
 use crate::neural::{party_features, ForecastNet, PartyNets, TONES};
 use crate::parties::{default_parties, spectrum, update_support, Party};
 use crate::people::{
@@ -19,7 +21,7 @@ use crate::people::{
 use crate::press::{Edition, Press, Story};
 use crate::rng::Rng;
 use crate::world::{
-    date_file, date_label, ISSUES, NPARTIES, NREGIONS, POPULIST_ID, REGIONS, CHAMBER_SEATS, SENATE_SEATS, WEEKDAYS,
+    date_file, date_label, ISSUES, NPARTIES, NREGIONS, POPULIST_ID, REGIONS, CHAMBER_SEATS, SENATE_SEATS, SENATE_MAJORITY, WEEKDAYS,
 };
 
 #[derive(Clone)]
@@ -71,6 +73,37 @@ pub struct CandidateMeta {
     pub story: Story,
     pub headline_idx: Option<usize>,
     pub feat: [f32; EDITOR_FEATURES],
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingBill {
+    pub bill: Bill,
+    pub house_day: u32,
+    pub review_day: u32,
+    pub yes_lower: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct BillRecord {
+    pub day: u32,
+    pub issue: usize,
+    pub title: String,
+    pub stage: &'static str,
+    pub passed: bool,
+    pub yes: u32,
+    pub new_position: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct GenThread {
+    pub directive_id: u32,
+    pub topic: usize,
+    pub dir: i32,
+    pub region: Option<usize>,
+    pub strength: f32,
+    pub stage: u8,
+    pub born_day: u32,
+    pub last_day: u32,
 }
 
 pub struct Simulation {
@@ -130,12 +163,28 @@ pub struct Simulation {
     pub econ_alpha: [f32; 12],
     pub econ_mu: [f32; 12],
     pub econ_kappa: [f32; 12],
+    /// Control centre: active directives (pressure / decision).
+    pub directives: Vec<Directive>,
+    pub next_directive_id: u32,
+    /// Forward-generated news threads tied to directives.
+    pub gen_threads: Vec<GenThread>,
+    /// Bills waiting for their scheduled Senate review.
+    pub pending_senate: Vec<PendingBill>,
+    /// Amended bills (novelle) after a Senate rejection, to be re-filed in the House.
+    pub renovelle: Vec<Bill>,
+    pub last_senate_day: u32,
+    pub last_house_day: u32,
+    pub bills_recent: Vec<BillRecord>,
+    pub control_note: String,
 }
 
 /// Seed-time values (Nov 2026 / Q3 2026 panel) for the 13 EconomyNet features:
 /// qoq_gdp_growth, yoy_gdp_growth, cpi_yoy, unemployment_rate, long_term_rate,
 /// consumer_confidence, producer_confidence, house_price_yoy, house_sales,
 /// gov_balance, gov_debt_emu, bankruptcies, employed_k.
+/// CBS 2026 population of the Netherlands (matches the scenario seed sum).
+pub const NL_POP: u64 = 18_130_208;
+
 pub const ECON_HIST_INIT: [f32; 13] = [
     0.7, 2.2, 3.4, 4.0, 3.392, -31.0, 2.9, 2.3, 18886.0, -6972.0, 533964.0, 302.0, 9841.0,
 ];
@@ -300,6 +349,15 @@ impl Simulation {
             econ_alpha: [0.0f32; 12],
             econ_mu: [0.0f32; 12],
             econ_kappa: [0.0f32; 12],
+            directives: Vec::new(),
+            next_directive_id: 1,
+            gen_threads: Vec::new(),
+            pending_senate: Vec::new(),
+            renovelle: Vec::new(),
+            last_senate_day: 0,
+            last_house_day: 0,
+            bills_recent: Vec::new(),
+            control_note: String::new(),
         };
         // Seed scenario (civis-nl): default to data/nl/scenario/seed_2026-12-25.json when present.
         let seed_path = scenario_path.or_else(|| {
@@ -313,6 +371,12 @@ impl Simulation {
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             crate::scenario::validate(&seed, &sim)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        }
+        // Restore active control-centre directives across a service restart.
+        let persisted = control::load_persisted(&sim.cfg.out_dir.join(control::DIRECTIVES_FILE));
+        if !persisted.is_empty() {
+            sim.next_directive_id = persisted.iter().map(|d| d.id).max().unwrap_or(0) + 1;
+            sim.directives = persisted;
         }
         // Load pretrained checkpoints (P5) unless ablated. Default: data/nl/models.
         let pt_dir = if no_pretrained {
@@ -442,6 +506,288 @@ impl Simulation {
 
     pub fn step(&mut self) -> io::Result<()> {
         self.tick()
+    }
+
+    fn directives_path(&self) -> PathBuf {
+        self.cfg.out_dir.join(control::DIRECTIVES_FILE)
+    }
+
+    pub fn sync_directives_file(&mut self) {
+        control::save(&self.directives_path(), self.day, &self.directives, &self.control_note);
+    }
+
+    /// Drain `control.jsonl` (operator commands from the web page). Returns true when a
+    /// reset was requested; the main loop then rebuilds the simulation from the seed.
+    pub fn poll_control(&mut self) -> io::Result<bool> {
+        let qpath = self.cfg.out_dir.join(control::CONTROL_FILE);
+        let (lines, bad) = control::drain_queue(&qpath);
+        let mut reset = false;
+        let mut changed = false;
+        for b in bad {
+            let detail = b.replace('\\', "/").replace('"', "'");
+            self.events_log.push(format!(
+                "{{\"day\":{},\"event\":\"control_error\",\"detail\":\"{}\"}}",
+                self.day, detail
+            ));
+        }
+        for line in lines {
+            match control::parse_cmd(&line) {
+                Ok(Cmd::Reset) => {
+                    reset = true;
+                }
+                Ok(Cmd::Clear) => {
+                    self.directives.clear();
+                    self.gen_threads.clear();
+                    self.control_note = "directives cleared".to_string();
+                    self.events_log.push(format!(
+                        "{{\"day\":{},\"event\":\"directive_clear\"}}",
+                        self.day
+                    ));
+                    changed = true;
+                }
+                Ok(Cmd::Cancel(id)) => {
+                    let before = self.directives.len();
+                    self.directives.retain(|d| d.id != id);
+                    if self.directives.len() != before {
+                        self.gen_threads.retain(|t| t.directive_id != id);
+                        self.control_note = format!("directive {id} cancelled");
+                        self.events_log.push(format!(
+                            "{{\"day\":{},\"event\":\"directive_cancel\",\"id\":{}}}",
+                            self.day, id
+                        ));
+                        changed = true;
+                    }
+                }
+                Ok(Cmd::Directive {
+                    kind,
+                    topic,
+                    dir,
+                    strength,
+                    days,
+                    regions,
+                }) => {
+                    let label = control::make_label(kind, topic, dir, &regions);
+                    let id = self.next_directive_id;
+                    self.next_directive_id += 1;
+                    let d = Directive {
+                        id,
+                        kind,
+                        topic,
+                        dir,
+                        strength,
+                        days_left: days,
+                        total_days: days,
+                        regions,
+                        label: label.clone(),
+                        issued_day: self.day,
+                        bill_filed: false,
+                    };
+                    let kind_s = match kind {
+                        Kind::Pressure => "pressure",
+                        Kind::Decision => "decision",
+                    };
+                    self.events_log.push(format!(
+                        "{{\"day\":{},\"event\":\"directive_start\",\"id\":{},\"kind\":\"{}\",\"topic\":{},\"dir\":{},\"strength\":{:.2},\"days\":{},\"label\":\"{}\"}}",
+                        self.day, id, kind_s, topic, dir, strength, days,
+                        label.replace('"', "'")
+                    ));
+                    self.directives.push(d);
+                    self.control_note = format!("started: {label}");
+                    changed = true;
+                }
+                Err(e) => {
+                    let detail = e.replace('\\', "/").replace('"', "'");
+                    self.events_log.push(format!(
+                        "{{\"day\":{},\"event\":\"control_error\",\"detail\":\"{}\"}}",
+                        self.day, detail
+                    ));
+                }
+            }
+        }
+        if changed {
+            self.sync_directives_file();
+        }
+        Ok(reset)
+    }
+
+    fn news_ctx(&self, topic: usize) -> newsgen::Ctx<'_> {
+        let ministry = [0usize, 10, 5, 6, 10, 7, 4, 10, 8, 9, 3, 4, 1, 1, 8, 11][topic.min(15)];
+        let minister = self
+            .govt
+            .as_ref()
+            .and_then(|g| g.ministers.get(ministry))
+            .map(|m| m.name.clone())
+            .or_else(|| self.govt.as_ref().map(|g| g.pm_name.clone()))
+            .unwrap_or_else(|| "the minister".to_string());
+        let govt_abbr = self
+            .govt
+            .as_ref()
+            .map(|g| {
+                g.coalition
+                    .iter()
+                    .map(|p| self.parties[*p].abbr)
+                    .collect::<Vec<_>>()
+                    .join("–")
+            })
+            .unwrap_or_default();
+        let leader = self
+            .parties
+            .iter()
+            .filter(|p| !p.in_government)
+            .max_by(|a, b| a.poll.total_cmp(&b.poll))
+            .map(|p| p.leader_name)
+            .unwrap_or("the opposition leader");
+        newsgen::Ctx {
+            day: self.day,
+            approval: self.current_approval(),
+            unemployment: self.economy.unemployment,
+            growth: self.economy.growth,
+            inflation: self.economy.inflation,
+            minister,
+            leader,
+            govt_abbr,
+            party_abbrs: self.parties.iter().map(|p| p.abbr.to_string()).collect(),
+            party_leaders: self.parties.iter().map(|p| p.leader_name.to_string()).collect(),
+        }
+    }
+
+    /// Apply a day of active directives: local salience bumps, new generated threads,
+    /// countdown, expiry and resolution stories. Called at dawn before the economy.
+    fn apply_directives(&mut self, day: u32) {
+        if self.directives.is_empty() && self.gen_threads.is_empty() {
+            return;
+        }
+        // 1. Salience (province-weighted) and a small unrest effect for worsening pressure.
+        let mut unrest_add = 0.0f32;
+        for d in &self.directives {
+            if d.kind != Kind::Pressure {
+                continue;
+            }
+            let t = d.topic.min(15);
+            let signed = if d.dir > 0 { 1.0 } else { -1.0 };
+            for c in self.citizens.iter_mut() {
+                let sens = d.sensitivity(c.region as usize);
+                let amt = 0.0035 * d.strength * sens * signed;
+                c.salience[t] = (c.salience[t] + amt).clamp(0.0, 3.0);
+            }
+            if d.dir > 0 {
+                unrest_add += 0.0005 * d.strength;
+            }
+        }
+        if unrest_add > 0.0 {
+            self.unrest = (self.unrest + unrest_add).clamp(0.0, 1.0);
+        }
+        // 2. New pressure directives open generated threads (national + most sensitive
+        // province, or each targeted province up to four).
+        let existing: Vec<u32> = self.gen_threads.iter().map(|t| t.directive_id).collect();
+        let fresh: Vec<(u32, usize, i32, f32, Vec<usize>)> = self
+            .directives
+            .iter()
+            .filter(|d| d.kind == Kind::Pressure && !existing.contains(&d.id))
+            .map(|d| (d.id, d.topic, d.dir, d.strength, d.regions.clone()))
+            .collect();
+        for (id, topic, dir, strength, regions) in fresh {
+            if regions.is_empty() {
+                self.gen_threads.push(GenThread {
+                    directive_id: id,
+                    topic,
+                    dir,
+                    region: None,
+                    strength,
+                    stage: 0,
+                    born_day: day,
+                    last_day: day,
+                });
+                let hot = (0..NREGIONS)
+                    .max_by(|a, b| {
+                        crate::world::PROVINCE_TOPIC_SENSITIVITY[*a][topic.min(15)]
+                            .total_cmp(&crate::world::PROVINCE_TOPIC_SENSITIVITY[*b][topic.min(15)])
+                    })
+                    .unwrap_or(6);
+                self.gen_threads.push(GenThread {
+                    directive_id: id,
+                    topic,
+                    dir,
+                    region: Some(hot),
+                    strength,
+                    stage: 0,
+                    born_day: day,
+                    last_day: day,
+                });
+            } else {
+                for r in regions.iter().take(4) {
+                    self.gen_threads.push(GenThread {
+                        directive_id: id,
+                        topic,
+                        dir,
+                        region: Some(*r),
+                        strength,
+                        stage: 0,
+                        born_day: day,
+                        last_day: day,
+                    });
+                }
+            }
+        }
+        // 3. Countdowns.
+        for d in self.directives.iter_mut() {
+            d.days_left = d.days_left.saturating_sub(1);
+        }
+        // 4. Expiry: log, close threads with a resolution story.
+        let ended: Vec<(u32, usize, i32, Vec<usize>)> = self
+            .directives
+            .iter()
+            .filter(|d| {
+                d.days_left == 0
+                    || (d.kind == Kind::Decision
+                        && d.bill_filed
+                        && d.total_days.saturating_sub(d.days_left) >= 4)
+            })
+            .map(|d| (d.id, d.topic, d.dir, d.regions.clone()))
+            .collect();
+        if !ended.is_empty() {
+            for (id, topic, dir, _regions) in &ended {
+                let label = self
+                    .directives
+                    .iter()
+                    .find(|d| d.id == *id)
+                    .map(|d| d.label.clone())
+                    .unwrap_or_default();
+                self.events_log.push(format!(
+                    "{{\"day\":{},\"event\":\"directive_end\",\"id\":{},\"label\":\"{}\"}}",
+                    day,
+                    id,
+                    label.replace('"', "'")
+                ));
+            }
+            let ended_ids: Vec<u32> = ended.iter().map(|e| e.0).collect();
+            self.directives.retain(|d| !ended_ids.contains(&d.id));
+            let closing: Vec<GenThread> = self
+                .gen_threads
+                .iter()
+                .filter(|t| ended_ids.contains(&t.directive_id))
+                .cloned()
+                .collect();
+            self.gen_threads.retain(|t| !ended_ids.contains(&t.directive_id));
+            for t in closing {
+                let ctx = self.news_ctx(t.topic);
+                let mut grng = self.rng.derive(5600 + day as u64 + t.topic as u64);
+                let gs = newsgen::story(t.topic, t.dir, 2, t.region, t.strength, &ctx, &mut grng);
+                self.pending_stories.push(Story {
+                    topic: t.topic,
+                    section: "Politics",
+                    headline: gs.headline,
+                    body: gs.body,
+                    tone_gov: gs.tone * 0.6,
+                    target_party: None,
+                    tone_target: 0.0,
+                    weight: gs.weight,
+                    sensitive: gs.sensitive,
+                });
+            }
+            self.control_note = "directive ended".to_string();
+            self.sync_directives_file();
+        }
     }
 
     pub fn flush(&mut self) -> io::Result<()> {
@@ -618,8 +964,45 @@ impl Simulation {
                 )
             })
             .collect();
+        let seats_arr = |v: &[u32]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        let chamber_json = format!(
+            "{{\"name\":\"Tweede Kamer\",\"seats\":[{}],\"total\":{},\"majority\":{},\"govt_seats\":{},\"last_election_day\":{},\"next_election_day\":{}}}",
+            seats_arr(&self.chamber),
+            CHAMBER_SEATS,
+            crate::world::MAJORITY,
+            self.govt.as_ref().map(|g| g.coalition.iter().map(|p| self.chamber[*p]).sum::<u32>()).unwrap_or(0),
+            self.last_house_day,
+            self.next_election_day
+        );
+        let senate_json = format!(
+            "{{\"name\":\"Eerste Kamer\",\"seats\":[{}],\"total\":{},\"majority\":{},\"govt_seats\":{},\"last_election_day\":{},\"next_election_day\":{}}}",
+            seats_arr(&self.senate),
+            SENATE_SEATS,
+            SENATE_MAJORITY,
+            self.govt.as_ref().map(|g| g.coalition.iter().map(|p| self.senate[*p]).sum::<u32>()).unwrap_or(0),
+            self.last_senate_day,
+            self.next_midterm
+        );
+        let bills_json: Vec<String> = self
+            .bills_recent
+            .iter()
+            .rev()
+            .take(8)
+            .map(|b| {
+                format!(
+                    "{{\"day\":{},\"issue\":{},\"issue_name\":\"{}\",\"title\":\"{}\",\"stage\":\"{}\",\"passed\":{},\"yes\":{}}}",
+                    b.day,
+                    b.issue,
+                    esc(ISSUES[b.issue.min(15)]),
+                    esc(&b.title),
+                    b.stage,
+                    b.passed,
+                    b.yes
+                )
+            })
+            .collect();
         let state = format!(
-            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{}}}",
+            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{},\"chamber\":{},\"senate\":{},\"bills\":[{}],\"directives_active\":{}}}",
             self.day,
             crate::world::date_label(self.day.saturating_sub(1)),
             self.day,
@@ -635,7 +1018,7 @@ impl Simulation {
             self.economy.unemployment,
             self.economy.debt,
             self.economy.confidence,
-            self.economy.gdp * 1_000_000.0 / 380_000.0,
+            self.economy.gdp * 1_000_000.0 / NL_POP as f32,
             parties_json.join(","),
             regions_json.join(","),
             self.press.subscribers,
@@ -647,7 +1030,11 @@ impl Simulation {
             match &self.last_election {
                 Some(s) => format!("\"{}\"", esc(s)),
                 None => "null".to_string(),
-            }
+            },
+            chamber_json,
+            senate_json,
+            bills_json.join(","),
+            self.directives.len()
         );
         fs::write(web_dir.join("state.json"), state)?;
         if let Some(ed) = &self.latest_edition {
@@ -948,6 +1335,14 @@ impl Simulation {
     fn make_candidates(&mut self, day: u32, campaign: bool) -> (Vec<CandidateMeta>, Vec<Story>) {
         let appetite = self.topic_appetite();
         let mut cands: Vec<CandidateMeta> = Vec::new();
+        // Topics under an active pressure directive get their news supply regenerated
+        // from the directive/state (newsgen) instead of the historical corpus.
+        let directed_topics: Vec<usize> = self
+            .directives
+            .iter()
+            .filter(|d| d.kind == Kind::Pressure)
+            .map(|d| d.topic.min(15))
+            .collect();
         let rng = self.rng.derive(4700 + day as u64);
         let mut rng = rng.clone();
 
@@ -961,13 +1356,15 @@ impl Simulation {
                     .get(&(a.arc.clone(), a.thread, a.stage + 1))
                 {
                     let h = self.corpus[idx].clone();
-                    let feat = self.headline_feature(&h, &appetite, campaign, false);
-                    let story = self.corpus_story_bare(&h);
-                    cands.push(CandidateMeta {
-                        story,
-                        headline_idx: Some(idx),
-                        feat,
-                    });
+                    if !directed_topics.contains(&h.topic.min(15)) {
+                        let feat = self.headline_feature(&h, &appetite, campaign, false);
+                        let story = self.corpus_story_bare(&h);
+                        cands.push(CandidateMeta {
+                            story,
+                            headline_idx: Some(idx),
+                            feat,
+                        });
+                    }
                 }
                 keep_active.push(a);
             }
@@ -1004,6 +1401,9 @@ impl Simulation {
                 continue;
             }
             used_topics[topic] = true;
+            if directed_topics.contains(&topic) {
+                continue;
+            }
             let h = self.corpus[idx].clone();
             let feat = self.headline_feature(&h, &appetite, campaign, false);
             let story = self.corpus_story_bare(&h);
@@ -1012,6 +1412,60 @@ impl Simulation {
                 headline_idx: Some(idx),
                 feat,
             });
+        }
+
+        // 2b. Forward-generated threads for active pressure directives: the story is
+        // rewritten from topic x direction x stage x province and the live numbers.
+        let mut gen_updates: Vec<(usize, u8)> = Vec::new();
+        let mut gen_jobs: Vec<(usize, u8)> = Vec::new();
+        for (ti, t) in self.gen_threads.iter().enumerate() {
+            let elapsed = day.saturating_sub(t.born_day);
+            let st = (elapsed / 4).min(2) as u8;
+            if st != t.stage {
+                gen_updates.push((ti, st));
+            }
+            gen_jobs.push((ti, st));
+        }
+        for (ti, st) in gen_jobs {
+            let t = self.gen_threads[ti].clone();
+            let mut grng = self.rng.derive(5400 + day as u64 + ti as u64 * 17);
+            let ctx = self.news_ctx(t.topic);
+            let gs = newsgen::story(t.topic, t.dir, st, t.region, t.strength, &ctx, &mut grng);
+            let story = Story {
+                topic: t.topic.min(15),
+                section: "Politics",
+                headline: gs.headline,
+                body: gs.body,
+                tone_gov: gs.tone,
+                target_party: None,
+                tone_target: 0.0,
+                weight: gs.weight,
+                sensitive: gs.sensitive,
+            };
+            let app = appetite[t.topic.min(15)];
+            let feat = [
+                app,
+                gs.tone,
+                gs.weight,
+                0.85,
+                1.0 / (1.0 + self.coverage[t.topic.min(15)]),
+                1.5,
+                if gs.sensitive { 1.0 } else { 0.0 },
+                st as f32 / 4.0,
+                1.0,
+                (app * 0.5 + 0.25).clamp(0.0, 1.5),
+            ];
+            cands.push(CandidateMeta {
+                story,
+                headline_idx: None,
+                feat,
+            });
+        }
+        for (ti, st) in gen_updates {
+            if let Some(t) = self.gen_threads.get_mut(ti) {
+                t.stage = st;
+                t.last_day = day;
+            }
         }
 
         // 3. Special happened-events from the world (bills, elections, midterms).
@@ -1126,6 +1580,9 @@ impl Simulation {
     }
 
     fn election_day(&mut self, day: u32) {
+        // Dissolution: bills still in the pipeline die with the old chamber.
+        self.pending_senate.clear();
+        self.renovelle.clear();
         let result = run_election(
             &self.citizens,
             &self.parties,
@@ -1134,6 +1591,7 @@ impl Simulation {
             day,
         );
         self.elections_run += 1;
+        self.last_house_day = day;
         self.election_shares = result.votes;
         for p in 0..NPARTIES {
             let prev = self.parties[p].seats;
@@ -1201,6 +1659,7 @@ impl Simulation {
         let (councils, senate) = run_regional(&self.citizens, &mut self.rng.derive(8200 + day as u64));
         self.regional_councils = councils;
         self.senate = senate;
+        self.last_senate_day = day;
         for p in 0..NPARTIES {
             self.parties[p].senate_seats = senate[p];
             for r in 0..NREGIONS {
@@ -1218,11 +1677,11 @@ impl Simulation {
         self.pending_stories.push(Story {
             topic: 13,
             section: "Election",
-            headline: "Regional vote redraws the Senate".to_string(),
+            headline: "Provincial vote redraws the Eerste Kamer".to_string(),
             body: format!(
-                "Voters in the six regions elected new councils. The Senate now stands: {}. \
+                "Voters in the twelve provinces elected new Provinciale Staten, which in turn choose the 75 senators. The Senate now stands: {}. \
                  The government's ability to pass bills is now in the hands of a chamber with \
-                 its own electoral clock.",
+                 its own electoral clock: the Tweede Kamer is not up for election.",
                 sen_line.join(" · ")
             ),
             tone_gov: 0.0,
@@ -1238,64 +1697,211 @@ impl Simulation {
         if day < govt.formed_day + govt.formation_days {
             return;
         }
-        let Some(bill) = propose_bill(&self.parties, &govt, &self.policy, day) else { return };
+        // A control-centre decision directive files its bill first; then novelles; else the
+        // cabinet's own agenda (largest distance between policy and agreement).
+        let mut bill_opt: Option<Bill> = None;
+        for d in self.directives.iter_mut() {
+            if d.kind == Kind::Decision && !d.bill_filed {
+                let old = self.policy[d.topic];
+                let step = (d.strength * 8.0).clamp(8.0, 24.0) * if d.dir > 0 { 1.0 } else { -1.0 };
+                let newp = (old + step).clamp(0.0, 100.0);
+                d.bill_filed = true;
+                bill_opt = Some(Bill {
+                    issue: d.topic,
+                    new_position: newp,
+                    old_position: old,
+                    sponsor: govt.pm_party,
+                    title: format!("Cabinet {} bill ({})", ISSUES[d.topic], d.label),
+                });
+                break;
+            }
+        }
+        if bill_opt.is_none() {
+            bill_opt = self.renovelle.pop();
+        }
+        let bill = match bill_opt {
+            Some(b) => b,
+            None => match propose_bill(&self.parties, &govt, &self.policy, day) {
+                Some(b) => b,
+                None => return,
+            },
+        };
         let bill_for_log = bill.clone();
         let (passed_lower, yes_lower) = vote_chamber(&self.parties, &govt, &bill, &mut self.rng.derive(8300 + day as u64));
-        let mut passed = false;
-        let mut yes_senate = 0u32;
+        let topic = bill_for_log.issue;
+        self.bills_recent.push(BillRecord {
+            day,
+            issue: topic,
+            title: bill_for_log.title.clone(),
+            stage: "house",
+            passed: passed_lower,
+            yes: yes_lower,
+            new_position: bill_for_log.new_position,
+        });
         if passed_lower {
-            let (sen_ok, sy) = vote_senate(&self.parties, &govt, &bill, &mut self.rng.derive(8400 + day as u64));
-            yes_senate = sy;
-            passed = sen_ok;
-        }
-        let mut govt2 = govt.clone();
-        if passed {
-            self.policy[bill_for_log.issue] = bill_for_log.new_position;
-            self.bills_passed += 1;
-            govt2.bills_passed += 1;
+            let review_day = day + 10 + self.rng.derive(8350 + day as u64).below(5) as u32;
+            self.pending_senate.push(PendingBill {
+                bill: bill_for_log.clone(),
+                house_day: day,
+                review_day,
+                yes_lower,
+            });
+            let headline = format!("Tweede Kamer backs {} bill; Senate to review", ISSUES[topic]);
+            let body = format!(
+                "The Tweede Kamer voted in favour ({} seats) of the {} bill, moving the policy dial from {:.0} toward {:.0}. The Eerste Kamer will scrutinise the text from {} before its final vote; senators cannot amend it and the cabinet has no automatic majority there.",
+                yes_lower, ISSUES[topic], bill_for_log.old_position, bill_for_log.new_position, date_label(review_day)
+            );
+            self.pending_stories.push(Story {
+                topic,
+                section: "Politics",
+                headline,
+                body,
+                tone_gov: 0.15,
+                target_party: Some(govt.pm_party),
+                tone_target: 0.05,
+                weight: 0.8,
+                sensitive: false,
+            });
         } else {
             self.bills_failed += 1;
-            govt2.bills_failed += 1;
+            let mut g2 = govt.clone();
+            g2.bills_failed += 1;
+            self.govt = Some(g2);
+            let headline = format!("Government's {} bill defeated in the Tweede Kamer", ISSUES[topic]);
+            let body = format!(
+                "The Chamber voted against the {} bill ({} seats in favour). The proposal never reaches the Senate; the government will have to try again. Policy stays at {:.0}.",
+                ISSUES[topic], yes_lower, bill_for_log.old_position
+            );
+            self.pending_stories.push(Story {
+                topic,
+                section: "Politics",
+                headline,
+                body,
+                tone_gov: -0.35,
+                target_party: Some(govt.pm_party),
+                tone_target: -0.1,
+                weight: 0.8,
+                sensitive: false,
+            });
         }
-        self.govt = Some(govt2);
-        let topic = bill_for_log.issue;
-        let headline = if passed {
-            format!("Chamber backs {} bill as policy shifts", ISSUES[topic])
-        } else if !passed_lower {
-            format!("Government's {} bill defeated in the Chamber", ISSUES[topic])
-        } else {
-            format!("Senate blocks the government's {} bill", ISSUES[topic])
+        self.trim_bill_records();
+    }
+
+    fn trim_bill_records(&mut self) {
+        if self.bills_recent.len() > 12 {
+            let drop = self.bills_recent.len() - 12;
+            self.bills_recent.drain(0..drop);
+        }
+    }
+
+    /// Senate review: bills whose scheduled review day has arrived are approved or rejected
+    /// as a whole. A rejection is final and opens the novelle path.
+    fn senate_review_step(&mut self, day: u32) {
+        if self.pending_senate.is_empty() {
+            return;
+        }
+        let Some(govt) = self.govt.clone() else {
+            return;
         };
-        let body = format!(
-            "The Chamber voted {} ({} in favour) on the {} bill, moving the policy dial from {:.0} to {:.0}. {}. The opposition promised to fight the next stage in the country.",
-            if passed_lower { "in favour" } else { "against" },
-            yes_lower,
-            ISSUES[topic],
-            bill_for_log.old_position,
-            bill_for_log.new_position,
-            if passed {
-                format!("The Senate concurred with {} votes", yes_senate)
-            } else if passed_lower {
-                format!("The Senate refused it with {} votes in favour", yes_senate)
+        let mut due: Vec<PendingBill> = Vec::new();
+        let mut keep: Vec<PendingBill> = Vec::new();
+        for p in self.pending_senate.drain(..) {
+            if p.review_day <= day {
+                due.push(p);
             } else {
-                "The government will have to try again".to_string()
+                keep.push(p);
             }
-        );
-        self.pending_stories.push(Story {
-            topic,
-            section: "Politics",
-            headline,
-            body,
-            tone_gov: if passed { 0.2 } else { -0.35 },
-            target_party: Some(govt.pm_party),
-            tone_target: if passed { 0.08 } else { -0.1 },
-            weight: 0.8,
-            sensitive: false,
-        });
+        }
+        self.pending_senate = keep;
+        for (i, p) in due.into_iter().enumerate() {
+            let bill = p.bill.clone();
+            let topic = bill.issue;
+            let (sen_ok, yes_senate) = vote_senate(
+                &self.parties,
+                &govt,
+                &bill,
+                &mut self.rng.derive(8400 + day as u64 + i as u64 * 7),
+            );
+            self.bills_recent.push(BillRecord {
+                day,
+                issue: topic,
+                title: bill.title.clone(),
+                stage: "senate",
+                passed: sen_ok,
+                yes: yes_senate,
+                new_position: bill.new_position,
+            });
+            if sen_ok {
+                self.policy[topic] = bill.new_position;
+                self.bills_passed += 1;
+                let mut g2 = govt.clone();
+                g2.bills_passed += 1;
+                self.govt = Some(g2);
+                let headline = format!("Eerste Kamer approves {} bill; policy shifts", ISSUES[topic]);
+                let body = format!(
+                    "The Senate concurred with {} votes, so the {} bill takes effect and the policy dial moves from {:.0} to {:.0}. Senators voted on the text as a whole: no amendments were possible and the chamber does not depend on the cabinet's confidence.",
+                    yes_senate, ISSUES[topic], bill.old_position, bill.new_position
+                );
+                self.pending_stories.push(Story {
+                    topic,
+                    section: "Politics",
+                    headline,
+                    body,
+                    tone_gov: 0.2,
+                    target_party: Some(govt.pm_party),
+                    tone_target: 0.08,
+                    weight: 0.8,
+                    sensitive: false,
+                });
+            } else {
+                self.bills_failed += 1;
+                let mut g2 = govt.clone();
+                g2.bills_failed += 1;
+                self.govt = Some(g2);
+                let novelle = self.rng.derive(8450 + day as u64).chance(0.55);
+                if novelle {
+                    let mid = (bill.old_position + bill.new_position) / 2.0;
+                    self.renovelle.push(Bill {
+                        issue: topic,
+                        old_position: bill.old_position,
+                        new_position: mid,
+                        sponsor: govt.pm_party,
+                        title: format!("Novelle: amended {} bill", ISSUES[topic]),
+                    });
+                }
+                let headline = format!(
+                    "Eerste Kamer blocks {} bill{}",
+                    ISSUES[topic],
+                    if novelle { "; cabinet prepares novelle" } else { "" }
+                );
+                let body = format!(
+                    "The Senate refused the {} bill with only {} votes in favour ({} needed), although the Tweede Kamer had approved it with {} seats. {}. A rejection is final; the cabinet can only return with a new or amended proposal.",
+                    ISSUES[topic], yes_senate, SENATE_MAJORITY, p.yes_lower,
+                    if novelle {
+                        "The government announced an amended bill (novelle) to meet the senators' objections"
+                    } else {
+                        "Ministers said the proposal is withdrawn"
+                    }
+                );
+                self.pending_stories.push(Story {
+                    topic,
+                    section: "Politics",
+                    headline,
+                    body,
+                    tone_gov: -0.35,
+                    target_party: Some(govt.pm_party),
+                    tone_target: -0.1,
+                    weight: 0.85,
+                    sensitive: false,
+                });
+            }
+        }
+        self.trim_bill_records();
     }
 
     pub(crate) fn tick(&mut self) -> io::Result<()> {
         let day = self.day;
+        self.apply_directives(day);
         let campaign = day >= self.campaign_start && day < self.next_election_day;
         for c in self.coverage.iter_mut() {
             *c *= 0.82;
@@ -1521,6 +2127,7 @@ impl Simulation {
         if day % 10 == 0 && self.govt.is_some() {
             self.legislative_step(day);
         }
+        self.senate_review_step(day);
         if let Some(g) = self.govt.as_ref() {
             let ppr_in = g.coalition.contains(&POPULIST_ID);
             if ppr_in && self.rng.derive(9000 + day as u64).chance(0.004) {
@@ -1620,7 +2227,7 @@ impl Simulation {
             self.economy.debt * 100.0,
             self.economy.confidence * 100.0,
             self.economy.gdp,
-            self.economy.gdp * 1_000_000.0 / 380_000.0
+            self.economy.gdp * 1_000_000.0 / NL_POP as f32
         ));
         let arr = |vals: [f32; NREGIONS]| {
             vals.iter().map(|v| format!("{:.2}", v)).collect::<Vec<_>>().join(",")
@@ -1639,8 +2246,9 @@ impl Simulation {
             tu[r] = reg_aggs[r].turnout * 100.0;
             ce[r] = reg_aggs[r].censorship_awareness * 100.0;
         }
+        let top_issue_arr = reg_aggs.iter().map(|a| a.top_issue.to_string()).collect::<Vec<_>>().join(",");
         self.regions_log.push(format!(
-            "{{\"day\":{},\"approval\":[{}],\"econ\":[{}],\"press\":[{}],\"anger\":[{}],\"turnout\":[{}],\"cens\":[{}],\"top_issue\":[{},{},{},{},{},{}]}}",
+            "{{\"day\":{},\"approval\":[{}],\"econ\":[{}],\"press\":[{}],\"anger\":[{}],\"turnout\":[{}],\"cens\":[{}],\"top_issue\":[{}]}}",
             day,
             arr(ap),
             arr(ec),
@@ -1648,12 +2256,7 @@ impl Simulation {
             arr(ang),
             arr(tu),
             arr(ce),
-            reg_aggs[0].top_issue,
-            reg_aggs[1].top_issue,
-            reg_aggs[2].top_issue,
-            reg_aggs[3].top_issue,
-            reg_aggs[4].top_issue,
-            reg_aggs[5].top_issue
+            top_issue_arr
         ));
         // 6. Journal.
         let wd = WEEKDAYS[(crate::world::weekday(day) as usize) % 7];
@@ -1764,5 +2367,93 @@ mod tests {
         assert!(!sim.learning_log.is_empty(), "campaign nets should log updates");
         assert!(sim.democracy > 0.0 && sim.democracy <= 100.0);
         assert!(sim.press.subscribers > 0.0);
+    }
+
+    #[test]
+    fn directive_generates_local_news_and_salience() {
+        let mut cfg = test_cfg(2026, 5, 400);
+        cfg.out_dir = std::env::temp_dir().join("civis-test-control-news");
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut sim = Simulation::new(cfg).unwrap();
+        fs::write(
+            sim.cfg.out_dir.join(control::CONTROL_FILE),
+            "{\"cmd\":\"directive\",\"kind\":\"pressure\",\"topic\":6,\"dir\":1,\"strength\":2.5,\"days\":60,\"regions\":[2]}\n",
+        )
+        .unwrap();
+        assert!(!sim.poll_control().unwrap());
+        assert_eq!(sim.directives.len(), 1);
+        let mean = |sim: &Simulation, r: u8| -> f32 {
+            let cs: Vec<_> = sim.citizens.iter().filter(|c| c.region == r).collect();
+            cs.iter().map(|c| c.salience[6] * c.weight).sum::<f32>()
+                / cs.iter().map(|c| c.weight).sum::<f32>().max(1e-6)
+        };
+        let before_d = mean(&sim, 2);
+        let before_u = mean(&sim, 6);
+        sim.apply_directives(0);
+        assert!(mean(&sim, 2) - before_d > mean(&sim, 6) - before_u + 0.004);
+        // Generated candidates for the directed topic on day 0, naming Drenthe; no corpus
+        // headlines on that topic while the directive runs.
+        let (cands, _) = sim.make_candidates(0, false);
+        let gen: Vec<_> = cands
+            .iter()
+            .filter(|c| c.headline_idx.is_none() && c.story.topic == 6)
+            .collect();
+        assert!(!gen.is_empty(), "no generated candidates");
+        assert!(
+            gen.iter().any(|c| c.story.headline.contains("Drenthe")),
+            "{:?}",
+            gen.iter().map(|c| &c.story.headline).collect::<Vec<_>>()
+        );
+        assert!(cands
+            .iter()
+            .filter(|c| c.headline_idx.is_some())
+            .all(|c| c.story.topic != 6));
+    }
+
+    #[test]
+    fn senate_review_can_block_a_house_bill() {
+        let mut cfg = test_cfg(11, 30, 400);
+        cfg.out_dir = std::env::temp_dir().join("civis-test-senate");
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut sim = Simulation::new(cfg).unwrap();
+        let govt = sim.govt.clone().expect("seed cabinet");
+        let before = sim.policy[6];
+        let bill = Bill {
+            issue: 6,
+            old_position: before,
+            new_position: 98.0,
+            sponsor: govt.pm_party,
+            title: "Test bill".to_string(),
+        };
+        sim.pending_senate.push(PendingBill {
+            bill,
+            house_day: 0,
+            review_day: 0,
+            yes_lower: 80,
+        });
+        sim.senate_review_step(0);
+        let rec = sim.bills_recent.last().expect("senate record");
+        assert_eq!(rec.stage, "senate");
+        assert!(!rec.passed, "an extreme bill should be rejected by the Senate");
+        assert_eq!(sim.policy[6], before, "a rejected bill must not move policy");
+        assert_eq!(sim.bills_failed, 1);
+        assert_eq!(sim.senate.iter().sum::<u32>(), crate::world::SENATE_SEATS as u32 - 1);
+    }
+
+    #[test]
+    fn fresh_start_is_reproducible_for_reset() {
+        let mut cfg = test_cfg(99, 3, 300);
+        cfg.out_dir = std::env::temp_dir().join("civis-test-reset");
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut a = Simulation::new(cfg.clone()).unwrap();
+        a.start().unwrap();
+        a.flush().unwrap();
+        let sa = fs::read_to_string(cfg.out_dir.join("web/state.json")).unwrap();
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut b = Simulation::new(cfg.clone()).unwrap();
+        b.start().unwrap();
+        b.flush().unwrap();
+        let sb = fs::read_to_string(cfg.out_dir.join("web/state.json")).unwrap();
+        assert_eq!(sa, sb, "day-0 state must be identical for a reset");
     }
 }

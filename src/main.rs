@@ -1,10 +1,12 @@
 mod checkpoint;
+mod control;
 mod corpus;
 mod economy;
 mod editor;
 mod elections;
 mod government;
 mod neural;
+mod newsgen;
 mod parties;
 mod people;
 mod press;
@@ -208,7 +210,24 @@ fn main() {
             std::process::exit(1);
         }
         println!("Civis live on http://{}:{} (output {})", bind, port, out.display());
+        let base_cfg = sim.cfg.clone();
         loop {
+            match sim.poll_control() {
+                Ok(true) => {
+                    if let Err(e) = reset_world(&mut sim, &base_cfg, &out) {
+                        eprintln!("Reset error: {e}");
+                        std::process::exit(1);
+                    }
+                    if !sim_quiet(&sim) {
+                        println!("day 0 — reset to seed {}", base_cfg.seed);
+                    }
+                    continue;
+                }
+                Ok(false) => {}
+                Err(e) => {
+                    eprintln!("Control error: {e}");
+                }
+            }
             if let Err(e) = sim.step() {
                 eprintln!("Simulation error: {e}");
                 std::process::exit(1);
@@ -229,6 +248,49 @@ fn main() {
     }
     println!("\n{}", sim.summary());
     println!("Output: {}", out.display());
+}
+
+/// Rebuild the world from the seed (control-centre reset): archive current outputs, clear
+/// directives, recreate the simulation and publish the day-0 state.
+fn reset_world(sim: &mut Simulation, cfg: &simulation::Config, out: &std::path::Path) -> std::io::Result<()> {
+    use std::fs;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let archive = out.join("archive").join(format!("reset-{stamp}"));
+    fs::create_dir_all(&archive)?;
+    for name in [
+        "editions",
+        "web",
+        "journal.md",
+        "events.jsonl",
+        "opinion.jsonl",
+        "politics.jsonl",
+        "economy.jsonl",
+        "regions.jsonl",
+        "elections.jsonl",
+        "learning.jsonl",
+        "editor_learning.jsonl",
+        "almanac.md",
+        "profiles.md",
+        control::DIRECTIVES_FILE,
+    ] {
+        let src = out.join(name);
+        if src.exists() {
+            let dst = archive.join(name);
+            if dst.exists() {
+                let _ = fs::remove_dir_all(&dst);
+                let _ = fs::remove_file(&dst);
+            }
+            let _ = fs::rename(&src, &dst);
+        }
+    }
+    let _ = fs::write(out.join(control::CONTROL_FILE), "");
+    *sim = Simulation::new(cfg.clone())?;
+    sim.start()?;
+    sim.flush()?;
+    Ok(())
 }
 
 fn sim_quiet(sim: &Simulation) -> bool {

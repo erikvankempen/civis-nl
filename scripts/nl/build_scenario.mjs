@@ -28,6 +28,24 @@ const PROVINCES = [
   { code: "PV31", name: "Limburg", ps: 47, stem: 240 },
 ];
 
+// Qualitative province x issue sensitivity (0.5-1.6, 1.0 = national average) used by the
+// control-centre directives (P7): how strongly a development on a topic lands locally.
+// Order follows PROVINCES; issue order matches world::ISSUES (16 topics).
+const TOPIC_SENSITIVITY = [
+  [0.9, 1.1, 1.0, 1.1, 0.9, 0.8, 1.1, 1.3, 1.6, 1.2, 0.7, 0.8, 0.9, 1.3, 1.2, 1.3], // Groningen
+  [0.9, 1.0, 0.9, 1.0, 0.9, 0.8, 1.2, 1.3, 1.2, 1.5, 0.7, 0.7, 0.9, 1.4, 0.8, 1.0], // Friesland
+  [0.9, 1.0, 0.9, 0.9, 0.9, 0.7, 1.6, 1.4, 1.1, 1.4, 0.7, 0.8, 0.9, 1.2, 0.8, 0.9], // Drenthe
+  [0.9, 1.0, 1.0, 1.0, 0.8, 1.4, 1.2, 1.1, 1.0, 1.1, 0.8, 1.2, 0.9, 1.1, 1.0, 1.3], // Flevoland
+  [0.9, 1.0, 1.0, 1.1, 0.9, 1.0, 1.0, 1.0, 1.0, 1.4, 0.8, 0.9, 0.9, 1.1, 1.0, 1.1], // Overijssel
+  [1.0, 1.0, 1.1, 1.1, 1.0, 1.1, 1.0, 1.0, 1.1, 1.4, 1.2, 0.9, 0.9, 1.0, 1.1, 1.1], // Gelderland
+  [1.1, 1.0, 1.1, 1.2, 0.9, 1.5, 0.8, 0.8, 1.2, 1.0, 1.0, 0.9, 1.1, 0.8, 1.2, 1.3], // Utrecht
+  [1.2, 1.1, 1.1, 1.2, 0.9, 1.6, 1.2, 1.2, 1.2, 0.7, 1.0, 1.1, 1.2, 0.7, 1.3, 1.2], // Noord-Holland
+  [1.1, 1.1, 1.1, 1.1, 0.9, 1.6, 1.3, 1.3, 1.1, 0.6, 1.0, 1.3, 1.1, 0.7, 1.2, 1.2], // Zuid-Holland
+  [0.9, 1.0, 0.9, 0.8, 0.9, 0.8, 0.9, 0.9, 1.4, 1.3, 0.9, 0.8, 0.9, 1.0, 0.8, 1.2], // Zeeland
+  [1.0, 1.0, 1.1, 1.1, 0.9, 1.1, 1.0, 1.0, 1.0, 1.3, 1.0, 1.1, 0.9, 0.9, 1.4, 1.1], // Noord-Brabant
+  [1.0, 1.1, 1.2, 0.9, 1.3, 1.0, 1.1, 1.1, 1.0, 1.3, 0.9, 1.2, 0.9, 1.2, 0.9, 1.0], // Limburg
+];
+
 // ---- party metadata --------------------------------------------------------------
 // order = NPARTIES order. seats_2025 from Kiesraad TK2025 (verified by elections_check.json).
 // leaders: nl.wikipedia "Tweede Kamerverkiezingen 2025" lijsttrekkers.
@@ -220,6 +238,7 @@ const seed = {
     ps_seats_2023: pv.ps, ek_stemwaarde: pv.stem,
     ps2023_seats_by_party: psByProv[pv.code] || {},
   })),
+  topic_sensitivity: Object.fromEntries(PROVINCES.map((p, i) => [p.name, TOPIC_SENSITIVITY[i]])),
   poll_baseline: { date: "2026-11", source: "Peilingwijzer source data (Verian 24-11 + Ipsos I&O 20-11 average)", seats: pollAvg, share: baselineShare },
   macro: {
     snapshot: macro,
@@ -266,6 +285,9 @@ ${PARTIES.map((p) => `    [${p.pos.map((x) => x.toFixed(1)).join(", ")}],`).join
 pub const PARTY_BASE: [f32; NPARTIES] = [${PARTIES.map((p) => baselineShare[p.abbr]).join(", ")}];
 pub const LEADER_TRAITS: [[f32; 5]; NPARTIES] = [
 ${PARTIES.map((p) => `    [${p.traits.map((x) => x.toFixed(2)).join(", ")}],`).join("\n")}
+];
+pub const PROVINCE_TOPIC_SENSITIVITY: [[f32; NISSUES]; NREGIONS] = [
+${TOPIC_SENSITIVITY.map((row) => `    [${row.map((x) => x.toFixed(1)).join(", ")}],`).join("\n")}
 ];
 `;
 fs.writeFileSync("src/world_consts.rs", rustConsts);
