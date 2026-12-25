@@ -471,6 +471,8 @@ svg{display:block}
 .eff-chips{display:flex;flex-wrap:wrap;gap:4px;font-family:system-ui,sans-serif;font-size:11px}
 .eff-chip{border:1px solid var(--rule);border-radius:99px;padding:1px 7px;background:rgba(255,255,255,.5);white-space:nowrap}
 .eff-chip .small{margin-right:3px}
+.eff-chip.pos{color:#2e7d32;border-color:#2e7d32}
+.eff-chip.neg{color:var(--red);border-color:var(--red)}
 .badge{display:inline-block;font-family:system-ui,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:99px;border:1px solid var(--rule);margin-right:5px}
 .badge.ok{color:#2e7d32;border-color:#2e7d32}.badge.bad{color:var(--red);border-color:var(--red)}
 </style>
@@ -539,15 +541,16 @@ function activateTab(){
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
 function effNum(v,dec){const n=Number(v)||0;return (n>0?'+':'')+n.toFixed(dec||2);}
+function effCls(v){return Number(v)>0.005?' pos':(Number(v)<-0.005?' neg':'');}
 function effKpis(e){
   const k=e.kpi||{};
   const parts=[['Approval',k.approval_pp],['Trust gov',k.trust_gov_pp],['Trust press',k.trust_press_pp],['Anger',k.anger_pp],['Unrest',k.unrest_pp],['Turnout',k.turnout_pp],['Confidence',k.confidence_pp],['Growth',k.growth_pp],['Unemployment',k.unemployment_pp]];
-  const chips=parts.map(([n,v])=>`<span class="eff-chip"><span class="small">${n}</span>${effNum(v,2)}pp</span>`).join('');
-  return chips+`<span class="eff-chip"><span class="small">Subs</span>${effNum(k.subscribers,0)}</span><span class="eff-chip"><span class="small">Press free</span>${effNum(k.press_freedom,2)}</span><span class="eff-chip"><span class="small">Democracy</span>${effNum(k.democracy,2)}</span>`;
+  const chips=parts.map(([n,v])=>`<span class="eff-chip${effCls(v)}"><span class="small">${n}</span>${effNum(v,2)}pp</span>`).join('');
+  return chips+`<span class="eff-chip${effCls(k.subscribers)}"><span class="small">Subs</span>${effNum(k.subscribers,0)}</span><span class="eff-chip${effCls(k.press_freedom)}"><span class="small">Press free</span>${effNum(k.press_freedom,2)}</span><span class="eff-chip${effCls(k.democracy)}"><span class="small">Democracy</span>${effNum(k.democracy,2)}</span>`;
 }
 function effRows(list){
   return list.map(e=>{
-    const mv=(e.movers||[]).map(m=>`<span class="eff-chip"><span class="small">${esc(m.party)}</span>${effNum(m.delta_pp,2)}pp</span>`).join('');
+    const mv=(e.movers||[]).map(m=>`<span class="eff-chip${effCls(m.delta_pp)}"><span class="small">${esc(m.party)}</span>${effNum(m.delta_pp,2)}pp</span>`).join('');
     return `<div class="eff-row"><div class="eff-head">${esc(e.headline)}</div><div class="eff-meta"><span class="badge">${esc(e.topic)}</span><span class="badge">${esc(e.direction)}</span><span class="badge">${esc(e.region)}</span><span class="badge">${esc(e.source)}</span></div>${mv?`<div class="eff-chips">${mv}</div>`:''}</div>`;
   }).join('');
 }
