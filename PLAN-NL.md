@@ -481,9 +481,34 @@ very different local weight across the twelve provinces, so directives carry a p
 - Regional real effects: pressure can also move the province's economic perception/unrest
   and (for economy/energy topics) feed the national economy weakly.
 
-### 11.4 Forward news generation (no corpus regurgitation)
+### 11.4 Forward news generation (no corpus regurgitation, rewritten to fit the directives)
 
-- New `src/newsgen.rs`: for each topic and direction, multi-stage template banks
+Every edition is composed from the **current world state and the active directives**, not
+replayed from the old corpus when a directive touches that world:
+
+- **Regenerated, not remixed**: once a directive starts (or the world state drifts beyond a
+  band), the topic's news supply is rebuilt from the generator — headline, lede and body are
+  written from topic × direction (worse/ease) × severity × stage × province × current actors
+  and live numbers. A "migration worsens" directive makes migration the top story arc and
+  late-stage copy refers to observable consequences (asylum backlog, reception-centre
+  crowding, mayors' letters, cabinet rows), never to the old corpus's "migration falls"
+  lines. When a directive ends the generator writes a settlement/resolution thread and the
+  topic returns to the corpus texture only if state matches the corpus line's premise.
+- **Consistency filter**: corpus candidates whose premise contradicts the live direction
+  (e.g. a corpus "asylum numbers down" line while pressure is up, or an old scandal about a
+  minister who is no longer in office) are withdrawn or re-staged; the editor net scores
+  the regenerated candidates like any others, so attention still drives what leads the
+  paper.
+- **Numbers in copy come from state**: bodies cite the live approval, unemployment, GDP,
+  asylum backlog, housing queue, energy price and provincial figures derived from the same
+  day's simulation, so follow-up stories move in the direction the numbers move.
+- **Threads**: a directive opens a `GeneratedThread` that advances onset → escalation →
+  resolution, with daily new candidates (not a single canned line) and local variants for
+  each targeted province; government decisions spawn their own coverage (bill filed, vote,
+  outcome, reaction from the affected province and party leaders).
+
+
+- `src/newsgen.rs`: for each topic and direction, multi-stage template banks
   (onset → escalation → resolution) with live slots (minister, party leader, province,
   city, numbers from current state: approval, economy, unemployment, asylum backlog,
   housing queue). A directive opens a `GeneratedThread` with severity from strength;
