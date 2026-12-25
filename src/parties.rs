@@ -1,6 +1,6 @@
 //! Political parties and their state.
 
-use crate::world::{LEADER_TRAITS, NPARTIES, NISSUES, PARTY_ABBR, PARTY_BASE, PARTY_LEADERS, PARTY_NAMES, PARTY_POSITIONS};
+use crate::world::{LEADER_TRAITS, NPARTIES, NISSUES, NREGIONS, PARTY_ABBR, PARTY_BASE, PARTY_LEADERS, PARTY_NAMES, PARTY_POSITIONS};
 
 #[derive(Clone, Debug)]
 pub struct Party {
@@ -14,7 +14,7 @@ pub struct Party {
     pub poll: f32,
     pub last_poll: f32,
     pub seats: u32,
-    pub regional_seats: [u32; 6],
+    pub regional_seats: [u32; NREGIONS],
     pub senate_seats: u32,
     pub members: f32,
     pub funds: f32,
@@ -44,7 +44,7 @@ pub fn default_parties() -> Vec<Party> {
             poll: PARTY_BASE[i],
             last_poll: PARTY_BASE[i],
             seats: 0,
-            regional_seats: [0; 6],
+            regional_seats: [0; NREGIONS],
             senate_seats: 0,
             members: 4000.0 * PARTY_BASE[i] * 3.0,
             funds: 250_000.0 * PARTY_BASE[i] + 40_000.0,
@@ -106,11 +106,12 @@ mod tests {
     fn spectrum_matches_expected_party_order() {
         let ps = default_parties();
         let sp: Vec<(f32, f32)> = ps.iter().map(spectrum).collect();
-        // Economic left to right: WF < SDP < CDU < FL.
-        assert!(sp[6].0 < sp[1].0 && sp[1].0 < sp[0].0 && sp[0].0 < sp[2].0);
-        // PPR is the most socially traditional; GA the most progressive.
-        assert!(sp[4].1 < sp[0].1 && sp[0].1 < sp[3].1);
-        assert!(sp[4].1 <= -0.9);
+        // Economic left to right: SP (12) < PRO (4) < D66 (3) < VVD (0).
+        assert!(sp[12].0 < sp[4].0 && sp[4].0 < sp[3].0 && sp[3].0 < sp[0].0);
+        // PVV (1) is the most socially traditional; D66 and Volt are the most progressive.
+        assert!(sp[1].1 < sp[0].1 && sp[0].1 < sp[3].1);
+        assert!(sp[1].1 <= -0.9);
+        assert!(sp[14].1 >= sp[3].1 - 0.25);
         for (x, y) in sp {
             assert!((-1.0..=1.0).contains(&x) && (-1.0..=1.0).contains(&y));
         }

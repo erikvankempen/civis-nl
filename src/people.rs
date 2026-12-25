@@ -158,15 +158,10 @@ pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Ci
         } else {
             -1
         };
-        let leader_warmth = [
-            affinity[0] * 0.8 + 0.08,
-            affinity[1] * 0.8 + 0.08,
-            affinity[2] * 0.8 + 0.08,
-            affinity[3] * 0.8 + 0.08,
-            affinity[4] * 0.8 + 0.08,
-            affinity[5] * 0.8 + 0.08,
-            affinity[6] * 0.8 + 0.08,
-        ];
+        let mut leader_warmth = [0.0f32; NPARTIES];
+        for p in 0..NPARTIES {
+            leader_warmth[p] = affinity[p] * 0.8 + 0.08;
+        }
         let trust_press = 0.48 + 0.25 * (1.0 - neuroticism * 0.4) + rng.gauss() * 0.08;
         let turnout = (0.55 + 0.25 * education as f32 * 0.33 + 0.2 * conscientiousness
             - 0.1 * (1.0 - age as f32 / 90.0) * 0.0)

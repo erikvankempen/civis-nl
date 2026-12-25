@@ -8,6 +8,7 @@ mod parties;
 mod people;
 mod press;
 mod rng;
+mod scenario;
 mod simulation;
 mod web;
 mod world;
@@ -37,6 +38,7 @@ fn usage() {
            --bind ADDR              bind address (default 127.0.0.1)\n\
            --day-seconds N          seconds per simulated day (accepts decimals; default 90)\n\
            --corpus PATH            headline TSV (default data/headlines.tsv or built-in)\n\
+           --scenario PATH          seed scenario JSON (default data/nl/scenario/seed_2026-12-25.json)\n\
            --help                   this text\n\n\
          SUBCOMMANDS:\n\
            gen-corpus [--out PATH]  write the 10,000-line headline corpus to data/headlines.tsv\n\
@@ -150,6 +152,11 @@ fn main() {
             "--corpus" => {
                 if let Some(v) = next(&mut i) {
                     cfg.corpus = Some(PathBuf::from(v));
+                }
+            }
+            "--scenario" => {
+                if let Some(v) = next(&mut i) {
+                    cfg.scenario = Some(PathBuf::from(v));
                 }
             }
             "--help" | "-h" => {

@@ -14,7 +14,7 @@ const PARTY_MAP = {
   VVD: "VVD", PVV: "PVV", CDA: "CDA", D66: "D66", SP: "SP", CU: "CU", PvdA: "PvdA", GL: "GL",
   PvdD: "PvdD", SGP: "SGP", DENK: "DENK", Denk: "DENK", FvD: "FvD", FVD: "FvD", Volt: "Volt",
   JA21: "JA21", BBB: "BBB", NSC: "NSC", "50+": "50PLUS", "50PLUS": "50PLUS", VNL: "VNL",
-  PPNL: "PPNL", BIJ1: "BIJ1", "GL-PvdA": "PRO", "GL/PvdA": "PRO", "GroenLinks-PvdA": "PRO",
+  PPNL: "PPNL", BIJ1: "BIJ1", "GL-PvdA": "PRO", "GL/PvdA": "PRO", "GroenLinks-PvdA": "PRO", PRO: "PRO", "Progressief Nederland": "PRO",
   "PvdA/GL": "PRO", "PvdA-GL": "PRO",
 };
 const normParty = (t) => PARTY_MAP[(t || "").replace(/\[.*?\]/g, "").trim()] || null;

@@ -1,7 +1,15 @@
-//! A small open economy, deliberately simple and deterministic under a seed.
+//! A small open economy, calibrated to Dutch data (see docs/nl-calibration.md).
+//! Level/style from upstream Civis; constants refit to CBS/DNB/CPB 2017-2026:
+//! trend growth 1.1%/yr (CPB CEP 2026-27), NAIRU 4.0%, inflation target 2%,
+//! Okun slope ≈ -0.025pp unemployment per quarter per 1pp quarterly growth
+//! (OLS on 2017-2026 quarterly CBS data, n=39).
 
 use crate::rng::Rng;
 use crate::world::NISSUES;
+
+pub const TREND_GROWTH: f32 = 0.011;
+pub const NAIRU: f32 = 0.040;
+pub const TARGET_INFLATION: f32 = 0.020;
 
 #[derive(Clone)]
 pub struct Economy {
@@ -17,13 +25,13 @@ pub struct Economy {
 impl Economy {
     pub fn new() -> Self {
         Self {
-            gdp: 19_400.0, // millions of guilders
-            growth: 0.016,
-            inflation: 0.022,
-            unemployment: 0.054,
-            debt: 0.58,
-            confidence: 0.52,
-            previous_growth: 0.016,
+            gdp: 1_150_000.0, // millions of euros, nominal GDP 2026 (CPB context)
+            growth: TREND_GROWTH,
+            inflation: 0.034, // CBS CPI yoy Nov 2026
+            unemployment: 0.040, // CBS Nov 2026
+            debt: 0.464, // EMU debt Q3 2026 / nominal GDP
+            confidence: 0.345, // CBS consumer confidence -31 mapped to 0..1
+            previous_growth: TREND_GROWTH,
         }
     }
 
@@ -32,29 +40,30 @@ impl Economy {
         // Public spending on welfare, health, education and infrastructure supports demand.
         let spending = (policy[1] + policy[2] + policy[3] + policy[15] - 200.0) / 100.0;
         let tax = (policy[0] - 50.0) / 100.0;
-        let fiscal = 0.35 * spending - 0.18 * tax;
-        let target = 0.015 + 0.006 * fiscal;
-        self.growth += 0.015 * (target - self.growth) + 0.0018 * rng.gauss();
-        self.growth = self.growth.clamp(-0.055, 0.065);
+        let fiscal = 0.25 * spending - 0.12 * tax;
+        let target = TREND_GROWTH + 0.006 * fiscal;
+        self.growth += 0.010 * (target - self.growth) + 0.0015 * rng.gauss();
+        self.growth = self.growth.clamp(-0.04, 0.05);
 
-        let demand = (self.growth - 0.015) * 0.5;
-        let target_inflation = 0.020 + demand + 0.002 * (self.unemployment - 0.055);
-        self.inflation += 0.06 * (target_inflation - self.inflation) + 0.0012 * rng.gauss();
-        self.inflation = self.inflation.clamp(-0.015, 0.12);
+        let demand = 0.30 * (self.growth - TREND_GROWTH);
+        let target_inflation =
+            TARGET_INFLATION + demand + 0.10 * (self.unemployment - NAIRU);
+        self.inflation += 0.035 * (target_inflation - self.inflation) + 0.0010 * rng.gauss();
+        self.inflation = self.inflation.clamp(-0.01, 0.10);
 
-        // Okun's law: growth above trend lowers unemployment.
-        self.unemployment += 0.012 * (0.055 - self.unemployment)
-            - 0.18 * (self.growth - 0.015)
-            + 0.0009 * rng.gauss();
-        self.unemployment = self.unemployment.clamp(0.022, 0.16);
+        // Okun's law (refit): slow mean reversion to NAIRU, weak growth sensitivity.
+        self.unemployment += 0.006 * (NAIRU - self.unemployment)
+            - 0.025 * (self.growth - TREND_GROWTH)
+            + 0.0006 * rng.gauss();
+        self.unemployment = self.unemployment.clamp(0.025, 0.12);
 
-        self.debt += (self.growth - 0.015) * 0.02 + 0.005 * spending - 0.004 * tax;
+        self.debt += (self.growth - TREND_GROWTH) * 0.02 + 0.003 * spending - 0.002 * tax;
         self.debt = self.debt.clamp(0.25, 1.25);
 
-        let target_conf = (0.45 + 0.35 * (self.growth - 0.015) * 12.0
-            - 0.9 * (self.inflation - 0.02)
-            - 1.2 * (self.unemployment - 0.055)
-            + 0.25 * (approval - 0.5))
+        let target_conf = (0.45 + 5.0 * (self.growth - TREND_GROWTH)
+            - 0.8 * (self.inflation - TARGET_INFLATION)
+            - 1.2 * (self.unemployment - NAIRU)
+            + 0.20 * (approval - 0.5))
             .clamp(0.05, 0.95);
         self.confidence += 0.02 * (target_conf - self.confidence) + 0.002 * rng.gauss();
         self.gdp = (self.gdp * (1.0 + self.growth / 365.0)).max(1.0);
@@ -62,8 +71,9 @@ impl Economy {
 
     /// A 0..1 index of how well the economy feels to an average citizen.
     pub fn approval_index(&self) -> f32 {
-        (0.55 + 4.0 * (self.growth - 0.015) - 2.5 * (self.inflation - 0.02)
-            - 3.0 * (self.unemployment - 0.055))
+        (0.55 + 2.5 * (self.growth - TREND_GROWTH)
+            - 1.2 * (self.inflation - TARGET_INFLATION)
+            - 2.5 * (self.unemployment - NAIRU))
             .clamp(0.0, 1.0)
     }
 }
@@ -81,9 +91,25 @@ mod tests {
         for _ in 0..2000 {
             e.step(&mut r, &policy, 0.5);
         }
-        assert!(e.growth > -0.06 && e.growth < 0.07);
-        assert!(e.unemployment > 0.02 && e.unemployment < 0.17);
-        assert!(e.inflation > -0.02 && e.inflation < 0.13);
+        assert!(e.growth > -0.05 && e.growth < 0.06);
+        assert!(e.unemployment > 0.02 && e.unemployment < 0.13);
+        assert!(e.inflation > -0.02 && e.inflation < 0.11);
         assert!(e.gdp > 1.0);
+    }
+
+    #[test]
+    fn nl_start_values_sit_near_observed() {
+        let e = Economy::new();
+        assert!((e.inflation - 0.034).abs() < 1e-6);
+        assert!((e.unemployment - 0.040).abs() < 1e-6);
+        assert!((e.debt - 0.464).abs() < 1e-6);
+        // 2000 no-shock days: unemployment stays near NAIRU, inflation near 2%.
+        let mut e = Economy::new();
+        let mut r = Rng::new(7);
+        for _ in 0..2000 {
+            e.step(&mut r, &[50.0; NISSUES], 0.5);
+        }
+        assert!((e.unemployment - NAIRU).abs() < 0.02, "u={}", e.unemployment);
+        assert!((e.inflation - TARGET_INFLATION).abs() < 0.015, "pi={}", e.inflation);
     }
 }

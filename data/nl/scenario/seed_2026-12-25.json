@@ -1,0 +1,1023 @@
+{
+  "scenario": "civis-nl seed 2026-12-25",
+  "seed_date": "2026-12-25",
+  "country": "Netherlands",
+  "parliament": {
+    "chamber_seats": 150,
+    "majority": 76,
+    "last_election": "2025-10-29",
+    "next_election_due": "2029-10-29",
+    "election_seats_2025": {
+      "VVD": 22,
+      "PVV": 26,
+      "CDA": 18,
+      "D66": 26,
+      "PRO": 20,
+      "JA21": 9,
+      "FvD": 7,
+      "BBB": 4,
+      "CU": 3,
+      "DENK": 3,
+      "PvdD": 3,
+      "SGP": 3,
+      "SP": 3,
+      "50PLUS": 2,
+      "Volt": 1
+    },
+    "splits_2026_12_20": [
+      {
+        "party": "PVV",
+        "group": "Groep-Markuszower",
+        "seats": 5
+      },
+      {
+        "party": "BBB",
+        "group": "Groep-Keijzer",
+        "seats": 3
+      }
+    ],
+    "chamber_note": "Simulation chamber uses the 29-10-2025 election seats (sum 150, D'Hondt-verified). The 20-12-2026 parliamentary group splits (PVV 5, BBB 3) are recorded here as metadata; the 15-party model does not include the two splinter groups as separate actors."
+  },
+  "cabinet": {
+    "parties": [
+      "D66",
+      "VVD",
+      "CDA"
+    ],
+    "seats": 66,
+    "pm_party": "D66",
+    "pm": "Rob Jetten",
+    "sworn_in": "2026-02-23",
+    "agreement": "Aan de slag"
+  },
+  "senate": {
+    "seats": 75,
+    "elected": "2023-05-30",
+    "by_party": {
+      "BBB": 16,
+      "VVD": 10,
+      "PRO": 14,
+      "CDA": 6,
+      "D66": 5,
+      "PVV": 4,
+      "PvdD": 3,
+      "JA21": 3,
+      "SP": 3,
+      "CU": 3,
+      "FvD": 2,
+      "Volt": 2,
+      "SGP": 2,
+      "50PLUS": 1
+    },
+    "other": {
+      "OPNL": 1
+    }
+  },
+  "parties": [
+    {
+      "abbr": "VVD",
+      "name": "Volkspartij voor Vrijheid en Democratie",
+      "leader": "Dilan Yeşilgöz",
+      "seats": 22,
+      "support": 0.09,
+      "poll_seats_avg": 13.5,
+      "positions": [
+        30,
+        35,
+        45,
+        50,
+        45,
+        35,
+        30,
+        35,
+        45,
+        45,
+        70,
+        65,
+        60,
+        45,
+        65,
+        55
+      ],
+      "traits": [
+        0.55,
+        0.55,
+        0.45,
+        0.4,
+        0.6
+      ],
+      "in_government": true,
+      "is_pm": false,
+      "senate_seats": 10
+    },
+    {
+      "abbr": "PVV",
+      "name": "Partij voor de Vrijheid",
+      "leader": "Geert Wilders",
+      "seats": 26,
+      "support": 0.1333,
+      "poll_seats_avg": 20,
+      "positions": [
+        55,
+        65,
+        55,
+        50,
+        70,
+        60,
+        5,
+        10,
+        25,
+        55,
+        40,
+        85,
+        25,
+        50,
+        35,
+        45
+      ],
+      "traits": [
+        0.7,
+        0.45,
+        0.4,
+        0.8,
+        0.7
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 4
+    },
+    {
+      "abbr": "CDA",
+      "name": "Christen-Democratisch Appèl",
+      "leader": "Henri Bontenbal",
+      "seats": 18,
+      "support": 0.0933,
+      "poll_seats_avg": 14,
+      "positions": [
+        45,
+        55,
+        60,
+        55,
+        55,
+        50,
+        40,
+        40,
+        55,
+        70,
+        65,
+        60,
+        45,
+        60,
+        45,
+        55
+      ],
+      "traits": [
+        0.5,
+        0.58,
+        0.65,
+        0.3,
+        0.55
+      ],
+      "in_government": true,
+      "is_pm": false,
+      "senate_seats": 6
+    },
+    {
+      "abbr": "D66",
+      "name": "Democraten 66",
+      "leader": "Rob Jetten",
+      "seats": 26,
+      "support": 0.1033,
+      "poll_seats_avg": 15.5,
+      "positions": [
+        60,
+        60,
+        65,
+        75,
+        55,
+        65,
+        65,
+        70,
+        80,
+        50,
+        60,
+        45,
+        85,
+        40,
+        75,
+        70
+      ],
+      "traits": [
+        0.62,
+        0.62,
+        0.62,
+        0.2,
+        0.62
+      ],
+      "in_government": true,
+      "is_pm": true,
+      "senate_seats": 5
+    },
+    {
+      "abbr": "PRO",
+      "name": "Progressief Nederland (GroenLinks-PvdA)",
+      "leader": "Frans Timmermans",
+      "seats": 20,
+      "support": 0.19,
+      "poll_seats_avg": 28.5,
+      "positions": [
+        75,
+        75,
+        75,
+        75,
+        65,
+        75,
+        70,
+        75,
+        90,
+        55,
+        45,
+        40,
+        85,
+        45,
+        65,
+        70
+      ],
+      "traits": [
+        0.58,
+        0.6,
+        0.62,
+        0.3,
+        0.58
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 14
+    },
+    {
+      "abbr": "JA21",
+      "name": "Juiste Antwoord 21",
+      "leader": "Joost Eerdmans",
+      "seats": 9,
+      "support": 0.1167,
+      "poll_seats_avg": 17.5,
+      "positions": [
+        40,
+        40,
+        45,
+        45,
+        45,
+        40,
+        15,
+        20,
+        30,
+        55,
+        65,
+        80,
+        40,
+        50,
+        45,
+        50
+      ],
+      "traits": [
+        0.52,
+        0.5,
+        0.52,
+        0.7,
+        0.55
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 3
+    },
+    {
+      "abbr": "FvD",
+      "name": "Forum voor Democratie",
+      "leader": "Lidewij de Vos",
+      "seats": 7,
+      "support": 0.0733,
+      "poll_seats_avg": 11,
+      "positions": [
+        45,
+        45,
+        45,
+        40,
+        50,
+        45,
+        10,
+        15,
+        20,
+        65,
+        35,
+        70,
+        30,
+        75,
+        35,
+        45
+      ],
+      "traits": [
+        0.48,
+        0.42,
+        0.4,
+        0.75,
+        0.5
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 2
+    },
+    {
+      "abbr": "BBB",
+      "name": "BoerenBurgerBeweging",
+      "leader": "Caroline van der Plas",
+      "seats": 4,
+      "support": 0.0133,
+      "poll_seats_avg": 2,
+      "positions": [
+        40,
+        50,
+        50,
+        50,
+        55,
+        45,
+        30,
+        30,
+        30,
+        90,
+        45,
+        60,
+        45,
+        85,
+        40,
+        55
+      ],
+      "traits": [
+        0.6,
+        0.5,
+        0.55,
+        0.55,
+        0.6
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 16
+    },
+    {
+      "abbr": "CU",
+      "name": "ChristenUnie",
+      "leader": "Mirjam Bikker",
+      "seats": 3,
+      "support": 0.0267,
+      "poll_seats_avg": 4,
+      "positions": [
+        55,
+        65,
+        60,
+        60,
+        55,
+        60,
+        40,
+        50,
+        70,
+        60,
+        50,
+        55,
+        60,
+        55,
+        50,
+        60
+      ],
+      "traits": [
+        0.48,
+        0.56,
+        0.66,
+        0.25,
+        0.5
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 3
+    },
+    {
+      "abbr": "DENK",
+      "name": "DENK",
+      "leader": "Stephan van Baarle",
+      "seats": 3,
+      "support": 0.0167,
+      "poll_seats_avg": 2.5,
+      "positions": [
+        70,
+        75,
+        70,
+        70,
+        65,
+        70,
+        65,
+        70,
+        65,
+        55,
+        40,
+        45,
+        65,
+        45,
+        55,
+        60
+      ],
+      "traits": [
+        0.55,
+        0.5,
+        0.55,
+        0.45,
+        0.55
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 0
+    },
+    {
+      "abbr": "PvdD",
+      "name": "Partij voor de Dieren",
+      "leader": "Esther Ouwehand",
+      "seats": 3,
+      "support": 0.0267,
+      "poll_seats_avg": 4,
+      "positions": [
+        70,
+        70,
+        70,
+        70,
+        60,
+        70,
+        70,
+        75,
+        95,
+        75,
+        30,
+        40,
+        80,
+        50,
+        55,
+        60
+      ],
+      "traits": [
+        0.55,
+        0.55,
+        0.65,
+        0.25,
+        0.55
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 3
+    },
+    {
+      "abbr": "SGP",
+      "name": "Staatkundig Gereformeerde Partij",
+      "leader": "Chris Stoffer",
+      "seats": 3,
+      "support": 0.0267,
+      "poll_seats_avg": 4,
+      "positions": [
+        40,
+        50,
+        50,
+        50,
+        55,
+        50,
+        20,
+        25,
+        45,
+        60,
+        55,
+        75,
+        30,
+        65,
+        40,
+        50
+      ],
+      "traits": [
+        0.45,
+        0.55,
+        0.65,
+        0.5,
+        0.45
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 2
+    },
+    {
+      "abbr": "SP",
+      "name": "Socialistische Partij",
+      "leader": "Jimmy Dijk",
+      "seats": 3,
+      "support": 0.03,
+      "poll_seats_avg": 4.5,
+      "positions": [
+        85,
+        85,
+        80,
+        75,
+        80,
+        75,
+        45,
+        55,
+        70,
+        50,
+        30,
+        50,
+        70,
+        45,
+        50,
+        65
+      ],
+      "traits": [
+        0.5,
+        0.5,
+        0.58,
+        0.4,
+        0.55
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 3
+    },
+    {
+      "abbr": "50PLUS",
+      "name": "50PLUS",
+      "leader": "Jan Struijs",
+      "seats": 2,
+      "support": 0.04,
+      "poll_seats_avg": 6,
+      "positions": [
+        45,
+        60,
+        65,
+        55,
+        95,
+        55,
+        40,
+        45,
+        50,
+        55,
+        50,
+        55,
+        55,
+        55,
+        40,
+        55
+      ],
+      "traits": [
+        0.45,
+        0.48,
+        0.5,
+        0.35,
+        0.45
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 1
+    },
+    {
+      "abbr": "Volt",
+      "name": "Volt",
+      "leader": "Laurens Dassen",
+      "seats": 1,
+      "support": 0.02,
+      "poll_seats_avg": 3,
+      "positions": [
+        65,
+        65,
+        70,
+        75,
+        60,
+        70,
+        75,
+        80,
+        90,
+        55,
+        55,
+        40,
+        85,
+        55,
+        75,
+        70
+      ],
+      "traits": [
+        0.5,
+        0.55,
+        0.62,
+        0.15,
+        0.52
+      ],
+      "in_government": false,
+      "is_pm": false,
+      "senate_seats": 2
+    }
+  ],
+  "regions": [
+    {
+      "code": "PV20",
+      "name": "Groningen",
+      "population": 601286,
+      "pop_share": 0.03316,
+      "ps_seats_2023": 43,
+      "ek_stemwaarde": 139,
+      "ps2023_seats_by_party": {
+        "50PLUS": 0,
+        "BBB": 12,
+        "CDA": 2,
+        "CU": 3,
+        "D66": 2,
+        "FvD": 1,
+        "PRO": 10,
+        "JA21": 0,
+        "PvdD": 2,
+        "PVV": 2,
+        "SGP": 0,
+        "SP": 2,
+        "Volt": 1,
+        "VVD": 2
+      }
+    },
+    {
+      "code": "PV21",
+      "name": "Friesland",
+      "population": 665208,
+      "pop_share": 0.03669,
+      "ps_seats_2023": 43,
+      "ek_stemwaarde": 153,
+      "ps2023_seats_by_party": {
+        "50PLUS": 0,
+        "BBB": 14,
+        "CDA": 4,
+        "CU": 2,
+        "D66": 1,
+        "FvD": 1,
+        "PRO": 8,
+        "JA21": 1,
+        "PvdD": 1,
+        "PVV": 2,
+        "SP": 1,
+        "VVD": 3
+      }
+    },
+    {
+      "code": "PV22",
+      "name": "Drenthe",
+      "population": 508109,
+      "pop_share": 0.02803,
+      "ps_seats_2023": 43,
+      "ek_stemwaarde": 117,
+      "ps2023_seats_by_party": {
+        "50PLUS": 0,
+        "BBB": 17,
+        "CDA": 3,
+        "CU": 2,
+        "D66": 1,
+        "FvD": 1,
+        "PRO": 6,
+        "JA21": 1,
+        "PvdD": 2,
+        "PVV": 2,
+        "SGP": 0,
+        "SP": 2,
+        "Volt": 1,
+        "VVD": 4
+      }
+    },
+    {
+      "code": "PV24",
+      "name": "Flevoland",
+      "population": 462816,
+      "pop_share": 0.02553,
+      "ps_seats_2023": 41,
+      "ek_stemwaarde": 109,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 10,
+        "CDA": 2,
+        "CU": 2,
+        "D66": 2,
+        "FvD": 2,
+        "PRO": 6,
+        "JA21": 2,
+        "PvdD": 2,
+        "PVV": 3,
+        "SGP": 2,
+        "SP": 2,
+        "VVD": 4
+      }
+    },
+    {
+      "code": "PV23",
+      "name": "Overijssel",
+      "population": 1202375,
+      "pop_share": 0.06632,
+      "ps_seats_2023": 47,
+      "ek_stemwaarde": 252,
+      "ps2023_seats_by_party": {
+        "50PLUS": 0,
+        "BBB": 17,
+        "CDA": 4,
+        "CU": 3,
+        "D66": 2,
+        "FvD": 1,
+        "PRO": 7,
+        "JA21": 2,
+        "PvdD": 1,
+        "PVV": 2,
+        "SGP": 2,
+        "SP": 1,
+        "Volt": 1,
+        "VVD": 4
+      }
+    },
+    {
+      "code": "PV25",
+      "name": "Gelderland",
+      "population": 2173349,
+      "pop_share": 0.11987,
+      "ps_seats_2023": 55,
+      "ek_stemwaarde": 388,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 14,
+        "CDA": 4,
+        "CU": 3,
+        "D66": 3,
+        "FvD": 1,
+        "PRO": 10,
+        "JA21": 2,
+        "PvdD": 2,
+        "PVV": 2,
+        "SGP": 3,
+        "SP": 2,
+        "Volt": 2,
+        "VVD": 6
+      }
+    },
+    {
+      "code": "PV26",
+      "name": "Utrecht",
+      "population": 1415104,
+      "pop_share": 0.07805,
+      "ps_seats_2023": 49,
+      "ek_stemwaarde": 283,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 7,
+        "CDA": 4,
+        "CU": 3,
+        "D66": 5,
+        "DENK": 0,
+        "FvD": 1,
+        "PRO": 10,
+        "JA21": 2,
+        "PvdD": 3,
+        "PVV": 2,
+        "SGP": 2,
+        "SP": 1,
+        "Volt": 2,
+        "VVD": 6
+      }
+    },
+    {
+      "code": "PV27",
+      "name": "Noord-Holland",
+      "population": 3009386,
+      "pop_share": 0.16599,
+      "ps_seats_2023": 55,
+      "ek_stemwaarde": 537,
+      "ps2023_seats_by_party": {
+        "50PLUS": 2,
+        "BBB": 8,
+        "CDA": 2,
+        "CU": 1,
+        "D66": 4,
+        "DENK": 0,
+        "FvD": 2,
+        "PRO": 14,
+        "JA21": 3,
+        "PvdD": 4,
+        "PVV": 3,
+        "SP": 2,
+        "Volt": 2,
+        "VVD": 8
+      }
+    },
+    {
+      "code": "PV28",
+      "name": "Zuid-Holland",
+      "population": 3882708,
+      "pop_share": 0.21416,
+      "ps_seats_2023": 55,
+      "ek_stemwaarde": 692,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 8,
+        "CDA": 4,
+        "CU": 2,
+        "D66": 4,
+        "DENK": 0,
+        "FvD": 2,
+        "PRO": 10,
+        "JA21": 4,
+        "PvdD": 3,
+        "PVV": 4,
+        "SGP": 2,
+        "SP": 2,
+        "Volt": 1,
+        "VVD": 8
+      }
+    },
+    {
+      "code": "PV29",
+      "name": "Zeeland",
+      "population": 394538,
+      "pop_share": 0.02176,
+      "ps_seats_2023": 39,
+      "ek_stemwaarde": 100,
+      "ps2023_seats_by_party": {
+        "50PLUS": 0,
+        "BBB": 9,
+        "CDA": 5,
+        "CU": 1,
+        "D66": 1,
+        "FvD": 1,
+        "PRO": 6,
+        "JA21": 1,
+        "PvdD": 1,
+        "PVV": 2,
+        "SGP": 5,
+        "SP": 1,
+        "VVD": 4
+      }
+    },
+    {
+      "code": "PV30",
+      "name": "Noord-Brabant",
+      "population": 2676955,
+      "pop_share": 0.14765,
+      "ps_seats_2023": 55,
+      "ek_stemwaarde": 478,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 11,
+        "CDA": 4,
+        "D66": 4,
+        "FvD": 1,
+        "PRO": 9,
+        "JA21": 2,
+        "PvdD": 2,
+        "PVV": 4,
+        "SP": 4,
+        "Volt": 1,
+        "VVD": 9
+      }
+    },
+    {
+      "code": "PV31",
+      "name": "Limburg",
+      "population": 1138374,
+      "pop_share": 0.06279,
+      "ps_seats_2023": 47,
+      "ek_stemwaarde": 240,
+      "ps2023_seats_by_party": {
+        "50PLUS": 1,
+        "BBB": 10,
+        "CDA": 5,
+        "CU": 0,
+        "D66": 3,
+        "FvD": 1,
+        "PRO": 7,
+        "JA21": 2,
+        "PvdD": 2,
+        "PVV": 6,
+        "SP": 3,
+        "VVD": 5
+      }
+    }
+  ],
+  "poll_baseline": {
+    "date": "2026-11",
+    "source": "Peilingwijzer source data (Verian 24-11 + Ipsos I&O 20-11 average)",
+    "seats": {
+      "50PLUS": 6,
+      "BBB": 2,
+      "CDA": 14,
+      "CU": 4,
+      "D66": 15.5,
+      "DENK": 2.5,
+      "FvD": 11,
+      "JA21": 17.5,
+      "PRO": 28.5,
+      "PvdD": 4,
+      "PVV": 20,
+      "SGP": 4,
+      "SP": 4.5,
+      "Volt": 3,
+      "VVD": 13.5
+    },
+    "share": {
+      "VVD": 0.09,
+      "PVV": 0.1333,
+      "CDA": 0.0933,
+      "D66": 0.1033,
+      "PRO": 0.19,
+      "JA21": 0.1167,
+      "FvD": 0.0733,
+      "BBB": 0.0133,
+      "CU": 0.0267,
+      "DENK": 0.0167,
+      "PvdD": 0.0267,
+      "SGP": 0.0267,
+      "SP": 0.03,
+      "50PLUS": 0.04,
+      "Volt": 0.02
+    }
+  },
+  "macro": {
+    "snapshot": {
+      "cpi_yoy": {
+        "date": "2026-11-01",
+        "value": 3.4
+      },
+      "unemployment_rate": {
+        "date": "2026-11-01",
+        "value": 4
+      },
+      "gdp_yoy": {
+        "date": "2026-07-01",
+        "value": 2.2
+      },
+      "gdp_qoq": {
+        "date": "2026-07-01",
+        "value": 0.7
+      },
+      "gov_debt_mln": {
+        "date": "2026-07-01",
+        "value": 533964
+      },
+      "gov_balance_mln": {
+        "date": "2026-07-01",
+        "value": -6972
+      },
+      "long_term_rate": {
+        "date": "2026-11-01",
+        "value": 3.392
+      },
+      "consumer_confidence": {
+        "date": "2026-12-01",
+        "value": -31
+      },
+      "producer_confidence": {
+        "date": "2026-12-01",
+        "value": 2.9
+      },
+      "house_price_index": {
+        "date": "2026-11-01",
+        "value": 156.3
+      },
+      "house_price_yoy": {
+        "date": "2026-11-01",
+        "value": 2.3
+      },
+      "labour_force_k": {
+        "date": "2026-11-01",
+        "value": 10249
+      },
+      "employed_k": {
+        "date": "2026-11-01",
+        "value": 9841
+      },
+      "gas_price_m3": {
+        "date": "2026-11-01",
+        "value": 0.7461
+      },
+      "electricity_price_kwh": {
+        "date": "2026-11-01",
+        "value": 0.17
+      },
+      "mortgage_debt_avg_k": {
+        "date": "2025-01-01",
+        "value": 178.1
+      },
+      "ltv_ratio": {
+        "date": "2025-01-01",
+        "value": 0.33
+      }
+    },
+    "gdp_level_mln_eur": 1150000,
+    "debt_ratio": 0.464,
+    "confidence01": 0.345,
+    "calibration_note": "CPB CEP 2026 ranges: growth 1.4/1.1%, unemployment 4.1/4.3%, inflation 2.3/2.1%, EMU balance -2.6/-1.9% GDP, debt 45.3%."
+  },
+  "sources": [
+    "Kiesraad TK2025 uitslag (panel/elections.csv)",
+    "Peilingwijzer source data (panel/polls.csv)",
+    "CBS 70072ned population 2026 (panel/social_province_year.csv)",
+    "CBS/DNB/CPB macro panels (panel/econ_monthly.csv, raw/cpb)",
+    "nl.wikipedia PS2023 + EK2023 (voted seats, stemwaarde)"
+  ]
+}

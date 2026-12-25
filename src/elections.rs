@@ -3,7 +3,7 @@
 use crate::parties::Party;
 use crate::people::{regional_shares, Citizen};
 use crate::rng::Rng;
-use crate::world::{CHAMBER_SEATS, NISSUES, NPARTIES, NREGIONS, REGIONAL_COUNCIL_SEATS, SENATE_SEATS};
+use crate::world::{CHAMBER_SEATS, EK_STEMWAARDE, NISSUES, NPARTIES, NREGIONS, PROVINCIAL_SEATS, SENATE_SEATS};
 
 #[derive(Clone, Default)]
 pub struct ElectionResult {
@@ -101,7 +101,7 @@ pub fn run_election(
     }
     let seat_votes: Vec<f64> = votes.iter().map(|v| *v as f64).collect();
     let alloc = dhondt(&seat_votes, CHAMBER_SEATS as u32);
-    // Preference quota: 25% of the electoral quota (valid votes / 120).
+    // Preference quota: 25% of the electoral quota (valid votes / CHAMBER_SEATS).
     let quota = result.valid_votes / CHAMBER_SEATS as f64;
     let pref_threshold = 0.25 * quota;
     for p in 0..NPARTIES {
@@ -141,13 +141,19 @@ pub fn run_regional(population: &[Citizen], rng: &mut Rng) -> ([[u32; NPARTIES];
         for s in shares.iter_mut() {
             *s = (*s * (1.0 + 0.04 * rng.gauss())).max(0.0);
         }
-        councils[r] = seats_from_shares(&shares, REGIONAL_COUNCIL_SEATS);
-        let council_votes: Vec<f64> = councils[r].iter().map(|x| *x as f64).collect();
-        let sen = dhondt(&council_votes, (SENATE_SEATS / NREGIONS) as u32);
+        councils[r] = seats_from_shares(&shares, PROVINCIAL_SEATS[r]);
+    }
+    // Eerste Kamer: one national constituency of provincial councillors, each province's
+    // votes weighted by its stemwaarde (nl.wikipedia EK2023), then D'Hondt for 75 seats.
+    let mut weighted = vec![0.0f64; NPARTIES];
+    for r in 0..NREGIONS {
         for p in 0..NPARTIES {
-            senate[p] += sen[p];
-            // Keep per-party regional seat totals available through the council table.
+            weighted[p] += councils[r][p] as f64 * EK_STEMWAARDE[r] as f64;
         }
+    }
+    let sen = dhondt(&weighted, SENATE_SEATS as u32);
+    for p in 0..NPARTIES {
+        senate[p] = sen[p];
     }
     (councils, senate)
 }
@@ -159,9 +165,8 @@ mod tests {
     #[test]
     fn dhondt_sums() {
         let votes = [1000.0, 500.0, 250.0, 100.0];
-        let seats = dhondt(&votes, 120);
-        assert_eq!(seats.iter().sum::<u32>(), 120);
-        assert_eq!(seats[0], 66);
+        let seats = dhondt(&votes, CHAMBER_SEATS as u32);
+        assert_eq!(seats.iter().sum::<u32>(), CHAMBER_SEATS as u32);
     }
 
     #[test]

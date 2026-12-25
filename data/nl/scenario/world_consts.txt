@@ -1,0 +1,12 @@
+pub const NPARTIES: usize = 15;
+pub const NREGIONS: usize = 12;
+pub const CHAMBER_SEATS: usize = 150;
+pub const SENATE_SEATS: usize = 75;
+pub const SENATE_MAJORITY: u32 = 38;
+pub const MAJORITY: u32 = 76;
+pub const POPULIST_ID: usize = 1;
+pub const PROVINCIAL_SEATS: [u32; NREGIONS] = [43, 43, 43, 41, 47, 55, 49, 55, 55, 39, 55, 47];
+pub const EK_STEMWAARDE: [u32; NREGIONS] = [139, 153, 117, 109, 252, 388, 283, 537, 692, 100, 478, 240];
+pub const REGION_POP: [f32; NREGIONS] = [0.033, 0.037, 0.028, 0.026, 0.066, 0.120, 0.078, 0.166, 0.214, 0.022, 0.148, 0.063];
+pub const PARTY_ABBR: [&str; NPARTIES] = ["VVD", "PVV", "CDA", "D66", "PRO", "JA21", "FvD", "BBB", "CU", "DENK", "PvdD", "SGP", "SP", "50PLUS", "Volt"];
+pub const PARTY_BASE: [f32; NPARTIES] = [0.09, 0.1333, 0.0933, 0.1033, 0.19, 0.1167, 0.0733, 0.0133, 0.0267, 0.0167, 0.0267, 0.0267, 0.03, 0.04, 0.02];

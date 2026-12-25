@@ -2,7 +2,7 @@
 
 use crate::parties::{party_distance, Party};
 use crate::rng::Rng;
-use crate::world::{MAJORITY, MINISTRIES, NISSUES, NPARTIES};
+use crate::world::{MAJORITY, MINISTRIES, NISSUES, NPARTIES, POPULIST_ID, SENATE_SEATS};
 
 #[derive(Clone)]
 pub struct Minister {
@@ -67,7 +67,7 @@ pub fn form_government(parties: &mut [Party], day: u32, rng: &mut Rng) -> Format
         if !minimal {
             score += 12.0;
         }
-        if members.contains(&4) {
+        if members.contains(&POPULIST_ID) {
             // Mainstream parties extract a price for governing with the populists.
             score += 5.0;
         }
@@ -219,7 +219,7 @@ pub fn vote_chamber(parties: &[Party], govt: &Government, bill: &Bill, rng: &mut
         if govt.coalition.contains(&p.id) && bill.sponsor == govt.pm_party {
             favour = true; // coalition discipline
         }
-        if p.id == 4 && !govt.coalition.contains(&4) {
+        if p.id == POPULIST_ID && !govt.coalition.contains(&POPULIST_ID) {
             favour = favour && rng.chance(0.45);
         }
         let base = if favour { 0.94 } else { 0.04 };
@@ -250,7 +250,7 @@ pub fn vote_senate(parties: &[Party], govt: &Government, bill: &Bill, rng: &mut 
         let fy = p.senate_seats as f32 * (base + rng.range_f32(-0.10, 0.10)).clamp(0.0, 1.0);
         yes += fy;
     }
-    (yes >= 19.0, yes.round() as u32)
+    (yes >= (SENATE_SEATS / 2 + 1) as f32, yes.round() as u32)
 }
 
 #[cfg(test)]
@@ -261,7 +261,7 @@ mod tests {
     fn formation_yields_majority() {
         let mut parties = crate::parties::default_parties();
         // Synthetic seats.
-        let seats = [30u32, 28, 18, 14, 16, 8, 6];
+        let seats = [26u32, 24, 20, 18, 16, 10, 8, 6, 5, 4, 4, 3, 3, 2, 1];
         for (p, s) in parties.iter_mut().zip(seats) {
             p.seats = s;
         }

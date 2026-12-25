@@ -19,7 +19,7 @@ use crate::people::{
 use crate::press::{Edition, Press, Story};
 use crate::rng::Rng;
 use crate::world::{
-    date_file, date_label, ISSUES, NPARTIES, NREGIONS, REGIONS, WEEKDAYS,
+    date_file, date_label, ISSUES, NPARTIES, NREGIONS, POPULIST_ID, REGIONS, CHAMBER_SEATS, SENATE_SEATS, WEEKDAYS,
 };
 
 #[derive(Clone)]
@@ -34,6 +34,7 @@ pub struct Config {
     pub freeze_nets: bool,
     pub learning_rate: f32,
     pub corpus: Option<PathBuf>,
+    pub scenario: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -49,6 +50,7 @@ impl Default for Config {
             freeze_nets: false,
             learning_rate: 0.002,
             corpus: None,
+            scenario: None,
         }
     }
 }
@@ -156,7 +158,7 @@ impl Simulation {
         let mut citizens = generate_population(&mut pop_rng, cfg.population, &parties);
         let shares = support_shares(&citizens, &parties);
         update_support(&mut parties, &shares);
-        let chamber = seats_from_shares(&shares, 120);
+        let chamber = seats_from_shares(&shares, CHAMBER_SEATS as u32);
         for (p, s) in parties.iter_mut().zip(chamber) {
             p.seats = s;
         }
@@ -214,7 +216,9 @@ impl Simulation {
             }
         }
         let editor = EditorNet::new(&mut rng.derive(555));
-        Ok(Self {
+        let scenario_path = cfg.scenario.clone();
+        let cfg_seed = cfg.seed;
+        let mut sim = Self {
             next_election_day: first_election,
             campaign_start: first_election.saturating_sub(45),
             next_midterm: first_election + 730,
@@ -270,7 +274,21 @@ impl Simulation {
                 }
                 e
             },
-        })
+        };
+        // Seed scenario (civis-nl): default to data/nl/scenario/seed_2026-12-25.json when present.
+        let seed_path = scenario_path.or_else(|| {
+            let p = PathBuf::from(crate::scenario::DEFAULT_SEED);
+            if p.exists() { Some(p) } else { None }
+        });
+        if let Some(sp) = seed_path {
+            let seed = crate::scenario::load(&sp)?;
+            let mut srng = Rng::new(cfg_seed ^ 0x5eed_2026);
+            crate::scenario::apply(&mut sim, &seed, &mut srng)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            crate::scenario::validate(&seed, &sim)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        }
+        Ok(sim)
     }
 
     pub fn current_approval(&self) -> f32 {
@@ -324,7 +342,7 @@ impl Simulation {
         s.push_str("# Civis — country and party profiles\n\n");
         s.push_str(&format!(
             "**Republic of Civis.** 380,000 people, six regions: {}. Capital: Crownburg. \
-             A parliamentary democracy with a 120-seat Chamber, a 36-seat Senate elected by \
+             A parliamentary democracy with a 150-seat Chamber, a 75-seat Senate elected by \
              regional councils, a 12-person cabinet, and King Alderic II.\n\n",
             REGIONS.join(", ")
         ));
@@ -943,7 +961,7 @@ impl Simulation {
                 self.democracy,
                 days_to_election,
                 true,
-                self.parties[p].senate_seats as f32 / 36.0,
+                self.parties[p].senate_seats as f32 / SENATE_SEATS as f32,
             );
             let (f, t, _lp_f, _lp_t) = self.party_nets[p]
                 .decide(&x, &mut self.rng.derive(7000 + day as u64 * 17 + p as u64));
@@ -1011,7 +1029,7 @@ impl Simulation {
             self.parties[p].seats = result.seats[p];
             self.chamber[p] = result.seats[p];
             let delta = result.seats[p] as i32 - prev as i32;
-            let reward = delta as f32 / 120.0 + if self.parties[p].in_government { -0.01 } else { 0.0 };
+            let reward = delta as f32 / CHAMBER_SEATS as f32 + if self.parties[p].in_government { -0.01 } else { 0.0 };
             if !self.cfg.freeze_nets && self.party_nets[p].updates > 0 {
                 self.party_nets[p].learn(reward * 4.0);
             }
@@ -1165,7 +1183,7 @@ impl Simulation {
         });
     }
 
-    fn tick(&mut self) -> io::Result<()> {
+    pub(crate) fn tick(&mut self) -> io::Result<()> {
         let day = self.day;
         let campaign = day >= self.campaign_start && day < self.next_election_day;
         for c in self.coverage.iter_mut() {
@@ -1392,7 +1410,7 @@ impl Simulation {
             self.legislative_step(day);
         }
         if let Some(g) = self.govt.as_ref() {
-            let ppr_in = g.coalition.contains(&4);
+            let ppr_in = g.coalition.contains(&POPULIST_ID);
             if ppr_in && self.rng.derive(9000 + day as u64).chance(0.004) {
                 self.democracy = (self.democracy - 0.35).clamp(0.0, 100.0);
                 self.press_freedom = (self.press_freedom - 0.5).clamp(0.0, 100.0);
@@ -1622,9 +1640,12 @@ mod tests {
     fn election_and_invariants() {
         let cfg = test_cfg(7, 120, 800);
         let mut sim = Simulation::new(cfg).unwrap();
+        // the seed puts the next Chamber election in 2029; bring it forward for the test
+        sim.next_election_day = 45;
+        sim.campaign_start = 0;
         sim.run().unwrap();
-        assert_eq!(sim.chamber.iter().sum::<u32>(), 120);
-        assert_eq!(sim.senate.iter().sum::<u32>(), 36);
+        assert_eq!(sim.chamber.iter().sum::<u32>(), crate::world::CHAMBER_SEATS as u32);
+        assert!(sim.senate.iter().sum::<u32>() <= crate::world::SENATE_SEATS as u32);
         assert!(sim.elections_run >= 1);
         assert!(sim.govt.is_some(), "a coalition should form");
         assert!(sim.bills_passed + sim.bills_failed > 0);

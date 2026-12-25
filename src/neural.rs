@@ -2,7 +2,7 @@
 
 use crate::parties::Party;
 use crate::rng::Rng;
-use crate::world::{NPARTIES, NISSUES};
+use crate::world::{CHAMBER_SEATS, NPARTIES, NISSUES};
 
 pub const PARTY_FEATURES: usize = 24;
 
@@ -283,7 +283,7 @@ pub fn party_features(
         x[p] = parties[p].poll;
     }
     let p = &parties[idx];
-    x[7] = p.seats as f32 / 120.0;
+    x[7] = p.seats as f32 / CHAMBER_SEATS as f32;
     x[8] = if p.in_government { 1.0 } else { 0.0 };
     x[9] = if p.is_pm { 1.0 } else { 0.0 };
     x[10] = approval / 100.0;
