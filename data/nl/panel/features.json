@@ -1,0 +1,40 @@
+{
+  "scenario": "civis-nl",
+  "version": 1,
+  "splits": {"train": "<=2023-12-31", "validation": "2024", "test": ">=2025"},
+  "normalisation": "per-feature z-score computed on train only; stored in each checkpoint manifest (x_mean/x_std/y_mean/y_std)",
+  "checkpoint_format": "CVNL v1: magic 'CVNL', u32 version, u32 n_layers, per layer u32 nin, u32 nout, f32 w[nout*nin] row-major, f32 b[nout]; little-endian",
+  "nets": {
+    "economy": {
+      "file": "economy.v1.bin",
+      "shape": [52, 128, 64, 12],
+      "params": 15820,
+      "source": "panel/econ_monthly.csv",
+      "inputs": "13 quarterly series x 4 lags: qoq_gdp_growth, yoy_gdp_growth, cpi_yoy, unemployment_rate, long_term_rate, consumer_confidence, producer_confidence, house_price_yoy, house_sales, gov_balance, gov_debt_emu, bankruptcies, employed_k",
+      "targets": "4-quarter change in the first 12 series, net of a damped mean-reversion baseline kappa*(mu-level); manifest stores mu, kappa and per-series shrink alpha",
+      "aggregation": "quarter = mean of monthly observations in the quarter; Q rows used directly when present"
+    },
+    "agenda": {
+      "file": "agenda.v1.bin",
+      "shape": [48, 96, 64, 32],
+      "params": 12992,
+      "source": "panel/news_daily.csv (2017-01-01..2025-03-14)",
+      "inputs": "16 topic shares + 16 topic tones today + 16 topic 7-day mean shares = 48 (topic order = world::ISSUES ids 0..15)",
+      "targets": "next 7-day mean salience (16) + next 7-day mean tone (16) = 32"
+    },
+    "opinion": {
+      "file": "opinion.v1.bin",
+      "shape": [16, 64, 32, 15],
+      "params": 3663,
+      "source": "panel/polls.csv (national seat polls 2012-09 onward, 15 modelled parties; NSC excluded)",
+      "inputs": "previous poll shares (15, divided by 150) + bias = 16",
+      "targets": "poll-to-poll seat delta / 150; per-party shrink alpha fitted on 2024 validation is stored in the manifest"
+    }
+  },
+  "not_in_v1": [
+    "CohortOpinionNets (60 province x stratum nets) - replaced by one national OpinionNet in P5; cohort split deferred",
+    "PartyFocusPrior - needs manifesto/Keuzes in Kaart coding, not yet ingested",
+    "EditorPrior - needs real front-page choices, not yet ingested",
+    "CabinetPrior / CensorNet - priors only, unchanged from upstream"
+  ]
+}

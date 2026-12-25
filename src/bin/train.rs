@@ -8,6 +8,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+#[path = "../train_nets.rs"]
+mod nets;
+
 /// Minimal SHA-256 (FIPS 180-4) so the crate keeps its zero-dependency rule.
 pub fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
@@ -149,14 +152,15 @@ const USAGE: &str = "\
 civis-nl-train — dataset verification and offline training for civis-nl
 
 USAGE:
-    train --data DIR [--check] [--offline] [--config nl] [--net NAME|all] [--seed N]
+    train --data DIR [--check] [--offline] [--config nl] [--net NAME|all] [--seed N] [--out DIR]
 
   --data DIR     data root (contains manifest.jsonl, raw/, panel/, models/)
+  --out DIR      checkpoint directory (default DIR/models)
   --check        verify manifest paths and sha256 hashes, then exit
   --offline      never fetch; only rebuild from raw/ (default in v1)
   --config       scenario config (nl)
-  --net          net to train (economy|agenda|cohorts|party-prior|editor-prior|all)
-  --seed N       seed (default 7)
+  --net          net to train (economy|agenda|opinion|all)
+  --seed N       base seed (default 7; trains 5 seeds and keeps the median val MSE)
 ";
 
 fn main() -> ExitCode {
@@ -166,6 +170,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let mut data = PathBuf::from("data/nl");
+    let mut out: Option<PathBuf> = None;
     let mut check = false;
     let mut net = String::new();
     let mut config = "nl".to_string();
@@ -176,6 +181,10 @@ fn main() -> ExitCode {
             "--data" => {
                 i += 1;
                 data = PathBuf::from(args.get(i).cloned().unwrap_or_default());
+            }
+            "--out" => {
+                i += 1;
+                out = Some(PathBuf::from(args.get(i).cloned().unwrap_or_default()));
             }
             "--check" => check = true,
             "--offline" => {}
@@ -202,6 +211,7 @@ fn main() -> ExitCode {
         i += 1;
     }
     let manifest = data.join("manifest.jsonl");
+    let out_dir = out.unwrap_or_else(|| data.join("models"));
     match verify(&manifest, &data) {
         Ok((ok, bad)) => {
             println!(
@@ -215,21 +225,40 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             if net.is_empty() {
-                eprintln!("no --net given; training entry point is a P0 skeleton");
+                eprintln!("no --net given (economy|agenda|opinion|all)");
                 return ExitCode::from(2);
             }
-            match net.as_str() {
-                "economy" | "agenda" | "cohorts" | "party-prior" | "editor-prior" | "all" => {
-                    eprintln!(
-                        "training '{}' is planned for P5; data check passed and no checkpoint was written",
-                        net
-                    );
-                    ExitCode::from(3)
-                }
+            let nets_to_run: Vec<&str> = match net.as_str() {
+                "all" => vec!["economy", "agenda", "opinion"],
+                "economy" | "agenda" | "opinion" => vec![net.as_str()],
                 other => {
-                    eprintln!("unknown net: {}", other);
-                    ExitCode::from(2)
+                    eprintln!(
+                        "unknown or not-yet-built net: {} (available: economy, agenda, opinion, all)",
+                        other
+                    );
+                    return ExitCode::from(2);
                 }
+            };
+            let mut failed = false;
+            for n in nets_to_run {
+                let r = match n {
+                    "economy" => nets::train_economy(&data, &out_dir, seed),
+                    "agenda" => nets::train_agenda(&data, &out_dir, seed),
+                    "opinion" => nets::train_opinion(&data, &out_dir, seed),
+                    _ => unreachable!(),
+                };
+                match r {
+                    Ok(msg) => println!("{}\n", msg),
+                    Err(e) => {
+                        eprintln!("{} training failed: {}", n, e);
+                        failed = true;
+                    }
+                }
+            }
+            if failed {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
             }
         }
         Err(e) => {
