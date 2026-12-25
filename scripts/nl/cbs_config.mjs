@@ -122,6 +122,17 @@ export const ECON = [
     },
   },
   {
+    table: "85162NED",
+    name: "household_debt",
+    dims: { EigenaarBewoner: "Totaal", KenmerkenVanHuishoudens: "Particuliere huishoudens" },
+    columns: {
+      GemiddeldeHypotheekschuldEigenWoning_2: "mortgage_debt_avg_k",
+      GemiddeldeWaardeEigenWoning_3: "home_value_avg_k",
+      HypotheekschuldWoningwaarde_6: "ltv_ratio",
+      HypotheekschuldBrutoInkomen_7: "debt_to_income",
+    },
+  },
+  {
     table: "85880NED",
     name: "gdp",
     slices: [

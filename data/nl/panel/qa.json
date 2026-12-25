@@ -1,8 +1,8 @@
 {
-  "built_at": "2026-12-25T16:04:39.547Z",
+  "built_at": "2026-12-25T16:17:17.964Z",
   "econ": {
-    "rows": 14951,
-    "series": 40,
+    "rows": 15469,
+    "series": 45,
     "series_detail": [
       {
         "series": "bankruptcies",
@@ -66,6 +66,13 @@
         "from": "1963-01-01",
         "to": "2026-11-01",
         "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "debt_to_income",
+        "n": 15,
+        "from": "2011-01-01",
+        "to": "2025-01-01",
+        "last_high_freq": null
       },
       {
         "series": "econ_situation_last12m",
@@ -166,6 +173,13 @@
         "last_high_freq": "2026-07-01"
       },
       {
+        "series": "home_value_avg_k",
+        "n": 20,
+        "from": "2006-01-01",
+        "to": "2025-01-01",
+        "last_high_freq": null
+      },
+      {
         "series": "house_avg_sale_price",
         "n": 541,
         "from": "1995-01-01",
@@ -199,6 +213,27 @@
         "from": "2003-01-01",
         "to": "2026-11-01",
         "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "long_term_rate",
+        "n": 443,
+        "from": "1990-01-01",
+        "to": "2026-11-01",
+        "last_high_freq": "2026-11-01"
+      },
+      {
+        "series": "ltv_ratio",
+        "n": 20,
+        "from": "2006-01-01",
+        "to": "2025-01-01",
+        "last_high_freq": null
+      },
+      {
+        "series": "mortgage_debt_avg_k",
+        "n": 20,
+        "from": "2006-01-01",
+        "to": "2025-01-01",
+        "last_high_freq": null
       },
       {
         "series": "participation_gross_pct",

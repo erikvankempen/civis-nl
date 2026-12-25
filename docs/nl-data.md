@@ -47,6 +47,13 @@ jobs), 85036NED (WOZ check), 83648NED (crime), 86453NED (poverty), 85525NED
 consumer confidence (83978NED, quarterly 2017→2026), business confidence (85614NED,
 monthly 2012→2026, seasonally adjusted, sector total).
 
+### P2 supplement — Eurostat + household debt
+
+`long_term_rate` (Eurostat `irt_lt_mcby_m`, monthly 1990→2026-11; Eurostat API is
+reachable where ECB/DNB are not) and four CBS 85162NED series (average mortgage debt,
+home value, mortgage debt/woningwaarde, mortgage debt/gross income 2006–2025) bring
+the economic panel to **45 series** (see `docs/nl-elections-polls.md`).
+
 ### CPB — `data/nl/raw/cpb/cep_2026_indicators.csv`
 
 34 main economic indicators for 2024–2027 from CPB *Central Economic Plan 2026*

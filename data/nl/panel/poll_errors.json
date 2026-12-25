@@ -1,0 +1,326 @@
+{
+  "generated_at": "2026-12-25T16:15:08.267Z",
+  "elections": {
+    "tk2017": {
+      "date": "2017-03-15",
+      "window_days": 21,
+      "polls": 45,
+      "mae_by_poll": 2.31,
+      "house_effects": {
+        "Peil.nl (weekly)": {
+          "mean_bias": 0.03,
+          "mae": 2.61,
+          "n": 264
+        },
+        "Ipsos": {
+          "mean_bias": 0.13,
+          "mae": 2.04,
+          "n": 48
+        },
+        "Peil.nl": {
+          "mean_bias": 0.19,
+          "mae": 1.97,
+          "n": 108
+        },
+        "EenVandaag": {
+          "mean_bias": 0.14,
+          "mae": 2.19,
+          "n": 36
+        },
+        "Kantar Public / TNS NIPO": {
+          "mean_bias": -0.03,
+          "mae": 1.97,
+          "n": 36
+        },
+        "I&O Research": {
+          "mean_bias": -0.04,
+          "mae": 2.08,
+          "n": 48
+        }
+      },
+      "per_poll": [
+        {
+          "date": "2017-03-13",
+          "pollster": "EenVandaag",
+          "mae": 2.17,
+          "n": 12
+        },
+        {
+          "date": "2017-03-13",
+          "pollster": "Peil.nl (weekly)",
+          "mae": 2.58,
+          "n": 12
+        },
+        {
+          "date": "2017-03-14",
+          "pollster": "Kantar Public / TNS NIPO",
+          "mae": 1.58,
+          "n": 12
+        },
+        {
+          "date": "2017-03-14",
+          "pollster": "Ipsos",
+          "mae": 1.25,
+          "n": 12
+        },
+        {
+          "date": "2017-03-14",
+          "pollster": "Peil.nl",
+          "mae": 1.67,
+          "n": 12
+        },
+        {
+          "date": "2017-03-14",
+          "pollster": "I&O Research",
+          "mae": 1.75,
+          "n": 12
+        },
+        {
+          "date": "2017-03-14",
+          "pollster": "Peil.nl (weekly)",
+          "mae": 2.58,
+          "n": 12
+        },
+        {
+          "date": "2017-03-15",
+          "pollster": "Peil.nl (weekly)",
+          "mae": 2.5,
+          "n": 12
+        }
+      ]
+    },
+    "tk2021": {
+      "date": "2021-03-17",
+      "window_days": 21,
+      "polls": 14,
+      "mae_by_poll": 1.91,
+      "house_effects": {
+        "Kantar Public": {
+          "mean_bias": -0.02,
+          "mae": 2.22,
+          "n": 51
+        },
+        "Peil.nl": {
+          "mean_bias": -0.03,
+          "mae": 1.82,
+          "n": 68
+        },
+        "I&O Research": {
+          "mean_bias": 0,
+          "mae": 1.65,
+          "n": 68
+        },
+        "Ipsos": {
+          "mean_bias": 0,
+          "mae": 2.08,
+          "n": 51
+        }
+      },
+      "per_poll": [
+        {
+          "date": "2021-03-08",
+          "pollster": "I&O Research",
+          "mae": 1.76,
+          "n": 17
+        },
+        {
+          "date": "2021-03-09",
+          "pollster": "Ipsos",
+          "mae": 2.35,
+          "n": 17
+        },
+        {
+          "date": "2021-03-14",
+          "pollster": "Peil.nl",
+          "mae": 1.65,
+          "n": 17
+        },
+        {
+          "date": "2021-03-15",
+          "pollster": "I&O Research",
+          "mae": 1.41,
+          "n": 17
+        },
+        {
+          "date": "2021-03-16",
+          "pollster": "Peil.nl",
+          "mae": 1.29,
+          "n": 17
+        },
+        {
+          "date": "2021-03-16",
+          "pollster": "I&O Research",
+          "mae": 1.41,
+          "n": 17
+        },
+        {
+          "date": "2021-03-16",
+          "pollster": "Ipsos",
+          "mae": 1.53,
+          "n": 17
+        },
+        {
+          "date": "2021-03-16",
+          "pollster": "Kantar Public",
+          "mae": 1.35,
+          "n": 17
+        }
+      ]
+    },
+    "tk2023": {
+      "date": "2023-11-22",
+      "window_days": 21,
+      "polls": 10,
+      "mae_by_poll": 2.05,
+      "house_effects": {
+        "Peil.nl": {
+          "mean_bias": -0.06,
+          "mae": 2.03,
+          "n": 68
+        },
+        "I&O Research": {
+          "mean_bias": -0.06,
+          "mae": 2,
+          "n": 68
+        },
+        "Ipsos": {
+          "mean_bias": 0,
+          "mae": 2.18,
+          "n": 34
+        }
+      },
+      "per_poll": [
+        {
+          "date": "2023-11-11",
+          "pollster": "Peil.nl",
+          "mae": 2.41,
+          "n": 17
+        },
+        {
+          "date": "2023-11-14",
+          "pollster": "I&O Research",
+          "mae": 2.53,
+          "n": 17
+        },
+        {
+          "date": "2023-11-14",
+          "pollster": "Ipsos",
+          "mae": 2.71,
+          "n": 17
+        },
+        {
+          "date": "2023-11-18",
+          "pollster": "Peil.nl",
+          "mae": 1.71,
+          "n": 17
+        },
+        {
+          "date": "2023-11-20",
+          "pollster": "I&O Research",
+          "mae": 1.59,
+          "n": 17
+        },
+        {
+          "date": "2023-11-21",
+          "pollster": "Peil.nl",
+          "mae": 1.35,
+          "n": 17
+        },
+        {
+          "date": "2023-11-21",
+          "pollster": "Ipsos",
+          "mae": 1.65,
+          "n": 17
+        },
+        {
+          "date": "2023-11-21",
+          "pollster": "I&O Research",
+          "mae": 1.35,
+          "n": 17
+        }
+      ]
+    },
+    "tk2025": {
+      "date": "2025-10-29",
+      "window_days": 21,
+      "polls": 10,
+      "mae_by_poll": 2.14,
+      "house_effects": {
+        "Peil.nl": {
+          "mean_bias": 0.05,
+          "mae": 1.98,
+          "n": 60
+        },
+        "Verian": {
+          "mean_bias": 0.02,
+          "mae": 2.6,
+          "n": 45
+        },
+        "Ipsos": {
+          "mean_bias": -0.02,
+          "mae": 1.89,
+          "n": 45
+        }
+      },
+      "per_poll": [
+        {
+          "date": "2025-10-15",
+          "pollster": "Ipsos",
+          "mae": 2.53,
+          "n": 15
+        },
+        {
+          "date": "2025-10-17",
+          "pollster": "Peil.nl",
+          "mae": 2.2,
+          "n": 15
+        },
+        {
+          "date": "2025-10-21",
+          "pollster": "Verian",
+          "mae": 3.13,
+          "n": 15
+        },
+        {
+          "date": "2025-10-24",
+          "pollster": "Ipsos",
+          "mae": 1.6,
+          "n": 15
+        },
+        {
+          "date": "2025-10-24",
+          "pollster": "Peil.nl",
+          "mae": 1.8,
+          "n": 15
+        },
+        {
+          "date": "2025-10-28",
+          "pollster": "Peil.nl",
+          "mae": 1.07,
+          "n": 15
+        },
+        {
+          "date": "2025-10-28",
+          "pollster": "Ipsos",
+          "mae": 1.53,
+          "n": 15
+        },
+        {
+          "date": "2025-10-28",
+          "pollster": "Verian",
+          "mae": 1.6,
+          "n": 15
+        }
+      ]
+    }
+  },
+  "total_polls": 925,
+  "polls_by_source": {
+    "nl.wikipedia-2017": 112,
+    "louwerse-peilingwijzer-rdata": 447,
+    "nl.wikipedia-2021": 92,
+    "nl.wikipedia-2023": 158,
+    "nl.wikipedia-2025": 93,
+    "peilingwijzer-source-data": 23
+  }
+}

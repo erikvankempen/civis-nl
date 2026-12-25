@@ -75,6 +75,18 @@ for (const entry of ECON) {
   }
 }
 
+// Eurostat series (raw/eurostat/*.json)
+if (fs.existsSync("data/nl/raw/eurostat")) {
+  for (const f of fs.readdirSync("data/nl/raw/eurostat").filter((x) => x.endsWith(".json"))) {
+    const j = JSON.parse(fs.readFileSync(path.join("data/nl/raw/eurostat", f), "utf8"));
+    for (const r of j.rows) {
+      const date = r.period.length === 7 ? `${r.period}-01` : r.period;
+      econ.push({ date, freq: j.dataset.freq, series: j.dataset.series, value: r.value, unit: "percent" });
+      econSeries.add(j.dataset.series);
+    }
+  }
+}
+
 // dedupe on (series, date), preferring non-zero-frequency duplicates deterministically
 const econKey = new Map();
 for (const row of econ) econKey.set(`${row.series}|${row.date}|${row.freq}`, row);
