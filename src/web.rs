@@ -79,10 +79,12 @@ fn handle(stream: &mut TcpStream, run_dir: &PathBuf) -> std::io::Result<()> {
         None => String::new(),
     };
     if method == "POST" {
-        if path != "/api/control" {
-            return respond(stream, 405, "text/plain", "method not allowed");
-        }
-        return handle_control_post(stream, run_dir, &body_text);
+        return match path {
+            "/api/control" => handle_control_post(stream, run_dir, &body_text),
+            "/api/llm" => handle_llm_post(stream, run_dir, &body_text, false),
+            "/api/llm/test" => handle_llm_post(stream, run_dir, &body_text, true),
+            _ => respond(stream, 405, "text/plain", "method not allowed"),
+        };
     }
     if method != "GET" && method != "HEAD" {
         return respond(stream, 405, "text/plain", "method not allowed");
@@ -94,6 +96,7 @@ fn handle(stream: &mut TcpStream, run_dir: &PathBuf) -> std::io::Result<()> {
             Some(s) => (200, "application/json", s),
             None => (200, "application/json", "{\"day\":0,\"active\":[],\"note\":\"\"}".to_string()),
         },
+        "/api/llm" => (200, "application/json", crate::llm::Settings::load(run_dir).public_json()),
         "/api/state" => match read_file(&run_dir.join("web/state.json")) {
             Some(s) => (200, "application/json", s),
             None => (200, "application/json", "{\"starting\":true}".to_string()),
@@ -167,6 +170,87 @@ fn handle_control_post(stream: &mut TcpStream, run_dir: &PathBuf, body: &str) ->
             &format!("{{\"ok\":false,\"error\":\"{}\"}}", e.replace('"', "'")),
         ),
     }
+}
+
+/// Save (or, with test=true, only test) the optional LLM narrator settings from the web
+/// Settings panel. The API key is write-only: an empty key field keeps the stored key.
+fn handle_llm_post(
+    stream: &mut TcpStream,
+    run_dir: &PathBuf,
+    body: &str,
+    test: bool,
+) -> std::io::Result<()> {
+    let line = body.trim();
+    if line.len() > 8000 {
+        return respond(stream, 400, "application/json", "{\"ok\":false,\"error\":\"body too large\"}");
+    }
+    let j = if line.is_empty() {
+        crate::scenario::Json::Null
+    } else {
+        match crate::scenario::parse(line) {
+            Ok(j) => j,
+            Err(e) => {
+                return respond(
+                    stream,
+                    400,
+                    "application/json",
+                    &format!("{{\"ok\":false,\"error\":\"invalid JSON: {}\"}}", e.replace('"', "'")),
+                )
+            }
+        }
+    };
+    let existing = crate::llm::Settings::load(run_dir);
+    let merged = crate::llm::merge_settings(
+        &existing,
+        j.str("endpoint").map(|v| v.to_string()),
+        j.str("api_key").map(|v| v.to_string()),
+        j.get("clear_key").and_then(|v| v.as_bool()).unwrap_or(false),
+        j.str("model").map(|v| v.to_string()),
+        j.get("enabled").and_then(|v| v.as_bool()),
+        j.num("temperature").map(|v| v as f32),
+        j.num("cadence_days").map(|v| v as u32),
+        j.num("stories").map(|v| v as u32),
+    );
+    if !merged.endpoint.trim().is_empty()
+        && !(merged.endpoint.trim().starts_with("http://")
+            || merged.endpoint.trim().starts_with("https://"))
+    {
+        return respond(
+            stream,
+            400,
+            "application/json",
+            "{\"ok\":false,\"error\":\"endpoint must start with http:// or https://\"}",
+        );
+    }
+    if test {
+        return match crate::llm::test_call(&merged) {
+            Ok((reply, _ms)) => {
+                let out = format!(
+                    "{{\"ok\":true,\"reply\":\"{}\",\"chat_url\":\"{}\"}}",
+                    crate::llm::clean(&reply, 80),
+                    crate::llm::json_escape(&merged.chat_url())
+                );
+                respond(stream, 200, "application/json", &out)
+            }
+            Err(e) => {
+                let out = format!(
+                    "{{\"ok\":false,\"error\":\"{}\"}}",
+                    crate::llm::json_escape(&crate::llm::clean(&e, 260))
+                );
+                respond(stream, 200, "application/json", &out)
+            }
+        };
+    }
+    if let Err(e) = merged.save(run_dir) {
+        return respond(
+            stream,
+            500,
+            "application/json",
+            &format!("{{\"ok\":false,\"error\":\"cannot save: {}\"}}", e.to_string().replace('"', "'")),
+        );
+    }
+    let out = format!("{{\"ok\":true,\"settings\":{}}}", merged.public_json());
+    respond(stream, 200, "application/json", &out)
 }
 
 fn respond(stream: &mut TcpStream, status: u16, ctype: &str, body: &str) -> std::io::Result<()> {
@@ -394,6 +478,7 @@ svg{display:block}
   <a href="#dashboard" data-tab="dashboard">Dashboard</a>
   <a href="#regions" data-tab="regions">Regions</a>
   <a href="#control" data-tab="control">Control centre</a>
+  <a href="#settings" data-tab="settings">Settings</a>
 </nav>
 <section class="tab" id="tab-gazette">
   <div id="app">
@@ -411,6 +496,9 @@ svg{display:block}
 </section>
 <section class="tab" id="tab-control" hidden>
   <div id="control-content"><div class="kicker">Loading the control centre…</div></div>
+</section>
+<section class="tab" id="tab-settings" hidden>
+  <div id="settings-content"><div class="kicker">Loading the settings…</div></div>
 </section>
 <div class="footer">De Civis Gazette is a simulation. Every citizen, party, headline and crisis is generated by the Civis model in Rust (Netherlands scenario). Truth Desk is not shown.</div>
 </div>
@@ -438,7 +526,7 @@ function deltaHtml(v,fmtFn){if(!isFinite(v))return '<span class="flat">—</span
 function bars(parties){let out='';for(const p of parties){const pct=(p.poll*100);out+=`<div class="bar"><span class="nm">${esc(p.abbr)}</span><button class="info-btn" data-party="${esc(p.abbr)}" title="Where ${esc(p.abbr)} stands on the political spectrum" aria-label="Where ${esc(p.abbr)} stands on the political spectrum"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg></button><span class="track"><span class="fill" style="width:${Math.min(100,pct*2.5)}%;background:${COLORS[p.abbr]||'#555'}"></span></span><span class="pc">${pct.toFixed(1)}%</span></div>`;}return out;}
 function activateTab(){
   let name=(location.hash||'#gazette').replace('#','');
-  if(!['gazette','dashboard','regions','control'].includes(name))name='gazette';
+  if(!['gazette','dashboard','regions','control','settings'].includes(name))name='gazette';
   document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('active',a.dataset.tab===name));
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
@@ -685,6 +773,96 @@ function renderControl(s,ctl){
 function wireControl(s){
   renderControl(s,window.__civisCtl);
 }
+function settingsShell(){
+  const el=document.getElementById('settings-content');
+  if(el.dataset.built==='1')return;
+  el.innerHTML=`
+  <div class="kicker" id="set-head">Settings · LLM narrator</div>
+  <div class="card ctl">
+    <h2>OpenAI-compatible LLM</h2>
+    <div class="small">Optional. When enabled, the simulation asks this endpoint for fresh Dutch news stories (based on the day's state, sentiment and directives) and for realistic titles and explanations of bills. Without it, the deterministic procedural newsroom runs as before. The API key is stored server-side in the run directory and never shown again.</div>
+    <label for="set-endpoint">Endpoint URL</label>
+    <input id="set-endpoint" type="url" placeholder="https://api.openai.com/v1" style="width:100%">
+    <div class="small">Base URL or full /chat/completions URL. /v1 is appended when missing. Changing the endpoint clears the stored key (it is bound to the endpoint it was saved for).</div>
+    <label for="set-model">Model</label>
+    <input id="set-model" type="text" placeholder="e.g. gpt-4o-mini, llama-3.3-70b, mistral-small" style="width:100%">
+    <label for="set-key">API key <span id="set-key-state"></span></label>
+    <input id="set-key" type="password" placeholder="sk-… (leave empty to keep the stored key)" style="width:100%" autocomplete="off">
+    <div style="margin-top:6px"><label style="display:inline;text-transform:none;letter-spacing:0"><input id="set-enabled" type="checkbox"> Enable LLM generation</label></div>
+    <div class="ctl-grid" style="margin-top:6px">
+      <div><label for="set-temp">Temperature (0-1.5)</label><input id="set-temp" type="number" min="0" max="1.5" step="0.05" value="0.9" style="width:100%"></div>
+      <div><label for="set-cadence">Generate news every</label><select id="set-cadence" style="width:100%"><option value="1">day</option><option value="2" selected>2 days</option><option value="3">3 days</option><option value="5">5 days</option></select></div>
+      <div><label for="set-stories">Stories per batch</label><select id="set-stories" style="width:100%"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select></div>
+    </div>
+    <div style="margin-top:10px"><button id="set-save">Save settings</button> <button id="set-test">Test connection</button> <button id="set-clear-key">Remove stored key</button></div>
+    <div id="set-msg" class="small" style="margin-top:6px"></div>
+    <div id="set-status" class="small" style="margin-top:6px"></div>
+  </div>`;
+  el.dataset.built='1';
+}
+async function loadSettingsOnce(){
+  const el=document.getElementById('settings-content');
+  if(el.dataset.loaded==='1')return;
+  try{
+    const r=await fetch('/api/llm',{cache:'no-store'});const j=await r.json();
+    document.getElementById('set-endpoint').value=j.endpoint||'';
+    document.getElementById('set-model').value=j.model||'';
+    document.getElementById('set-enabled').checked=!!j.enabled;
+    document.getElementById('set-temp').value=(j.temperature??0.9);
+    document.getElementById('set-cadence').value=String(j.cadence_days||2);
+    document.getElementById('set-stories').value=String(j.stories||2);
+    document.getElementById('set-key').value='';
+    el.dataset.loaded='1';
+    updateKeyState(j.key_set);
+  }catch(e){}
+}
+function updateKeyState(keySet){
+  const st=document.getElementById('set-key-state');if(st)st.textContent=keySet?'(stored key present)':'(no key stored)';
+}
+function settingsPayload(extra){
+  const p={
+    endpoint:document.getElementById('set-endpoint').value.trim(),
+    api_key:document.getElementById('set-key').value,
+    model:document.getElementById('set-model').value.trim(),
+    enabled:document.getElementById('set-enabled').checked,
+    temperature:Number(document.getElementById('set-temp').value),
+    cadence_days:Number(document.getElementById('set-cadence').value),
+    stories:Number(document.getElementById('set-stories').value)
+  };
+  if(extra)Object.assign(p,extra);
+  return p;
+}
+function renderSettings(s){
+  const el=document.getElementById('settings-content');
+  if(!el)return;
+  if(!el.dataset.built){settingsShell();loadSettingsOnce();}
+  const l=(s&&s.llm)||null;
+  const status=document.getElementById('set-status');
+  if(!l)return;
+  const keyState=document.getElementById('set-key-state');
+  if(keyState&&document.activeElement!==document.getElementById('set-key'))updateKeyState(l.key_set);
+  let txt=`Server state: ${l.configured?'active':'not active'} · ${l.key_set?'key stored':'no key'} · endpoint ${l.endpoint||'—'} · model ${l.model||'—'} · generated ${l.generated||0} stories${l.pending?' · request in flight':''}`;
+  if(l.last_error)txt+=` · last error: ${l.last_error}`;
+  if(status&&status.dataset.sig!==txt){status.dataset.sig=txt;status.textContent=txt;}
+}
+async function saveOrTest(mode){
+  const msg=document.getElementById('set-msg');
+  const btn=document.getElementById(mode==='test'?'set-test':'set-save');
+  const old=btn.textContent;btn.disabled=true;btn.textContent=mode==='test'?'Testing…':'Saving…';
+  try{
+    const p=settingsPayload(mode==='clear'?{clear_key:true}:null);
+    if(mode==='clear')p.clear_key=true;
+    const url=mode==='test'?'/api/llm/test':'/api/llm';
+    if(mode==='clear'){p.api_key='';}
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    const j=await r.json().catch(()=>({ok:false,error:'bad response '+r.status}));
+    if(!j.ok){msg.textContent=(mode==='test'?'Test failed: ':'Error: ')+(j.error||('HTTP '+r.status));}
+    else if(mode==='test'){msg.textContent=`Connection OK — reply "${j.reply||'OK'}" via ${j.chat_url||''}`;}
+    else{msg.textContent='Saved. The simulation picks the new settings up on the next day tick.'+(j.settings?` (configured: ${j.settings.configured?'yes':'no'})`:'');if(mode==='clear'){document.getElementById('set-key').value='';document.getElementById('set-key-state').textContent='(no key stored)';}}
+  }catch(e){msg.textContent='Request failed: '+e;}
+  btn.disabled=false;btn.textContent=old;
+  if(mode==='test'){}
+}
 async function render(){
   const s=await getState();
   window.__civisState=s;
@@ -699,6 +877,7 @@ async function render(){
   renderDashboard(s,politics,economy,elections,events);
   renderRegions(s,regHist);
   renderControl(s,ctl);
+  renderSettings(s);
   try{const r=await fetch('/api/edition',{cache:'no-store'});if(r.ok){const html=await r.text();document.getElementById('edition-body').innerHTML=html;document.getElementById('edition').style.display='block';}}catch(e){}
 }
 function econWords(v){if(v<-0.35)return 'Left';if(v<-0.12)return 'Centre-left';if(v<=0.12)return 'Centre';if(v<=0.35)return 'Centre-right';return 'Right';}
@@ -759,6 +938,9 @@ document.addEventListener('click',e=>{
     postControl({cmd:'directive',kind:'pressure',topic,regions,dir:Number(document.getElementById('ctl-dir').value),strength:Number(document.getElementById('ctl-strength').value),days:Number(document.getElementById('ctl-days').value)});
     return;
   }
+  if(e.target.id==='set-save'){saveOrTest('save');return;}
+  if(e.target.id==='set-test'){saveOrTest('test');return;}
+  if(e.target.id==='set-clear-key'){if(confirm('Remove the stored API key from the server?'))saveOrTest('clear');return;}
   if(e.target.id==='ctl-dec'){
     const topic=Number(document.getElementById('ctl-dec-topic').value);
     postControl({cmd:'directive',kind:'decision',topic,dir:Number(document.getElementById('ctl-dec-dir').value),strength:Number(document.getElementById('ctl-dec-strength').value),days:120});

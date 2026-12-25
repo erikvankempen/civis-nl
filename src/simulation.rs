@@ -10,6 +10,7 @@ use crate::economy::Economy;
 use crate::editor::{EditorNet, EDITOR_FEATURES};
 use crate::elections::{run_election, run_regional, seats_from_shares};
 use crate::control::{self, Cmd, Directive, Kind};
+use crate::llm;
 use crate::newsgen;
 use crate::government::{form_government, propose_bill, vote_chamber, vote_senate, Bill, Government};
 use crate::neural::{party_features, ForecastNet, PartyNets, TONES};
@@ -176,6 +177,14 @@ pub struct Simulation {
     pub last_house_day: u32,
     pub bills_recent: Vec<BillRecord>,
     pub control_note: String,
+    /// Optional LLM narrator: settings, one outstanding request, bookkeeping.
+    pub llm: llm::Settings,
+    pub llm_inflight: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+    pub llm_last_error: String,
+    pub llm_generated: u32,
+    pub llm_last_day: Option<u32>,
+    /// LLM stories waiting to be published (story, born_day); kept until printed or stale.
+    pub llm_queue: Vec<(Story, u32)>,
 }
 
 /// Seed-time values (Nov 2026 / Q3 2026 panel) for the 13 EconomyNet features:
@@ -218,6 +227,7 @@ pub fn join_f32(xs: &[f32]) -> String {
 
 impl Simulation {
     pub fn new(cfg: Config) -> io::Result<Self> {
+        let out_dir_for_llm = cfg.out_dir.clone();
         fs::create_dir_all(&cfg.out_dir)?;
         fs::create_dir_all(cfg.out_dir.join("editions"))?;
         let mut rng = Rng::new(cfg.seed);
@@ -358,6 +368,12 @@ impl Simulation {
             last_house_day: 0,
             bills_recent: Vec::new(),
             control_note: String::new(),
+            llm: llm::Settings::load(&out_dir_for_llm),
+            llm_inflight: None,
+            llm_last_error: String::new(),
+            llm_generated: 0,
+            llm_last_day: None,
+            llm_queue: Vec::new(),
         };
         // Seed scenario (civis-nl): default to data/nl/scenario/seed_2026-12-25.json when present.
         let seed_path = scenario_path.or_else(|| {
@@ -1003,7 +1019,7 @@ impl Simulation {
             })
             .collect();
         let state = format!(
-            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{},\"chamber\":{},\"senate\":{},\"bills\":[{}],\"directives_active\":{}}}",
+            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{},\"chamber\":{},\"senate\":{},\"bills\":[{}],\"directives_active\":{},\"llm\":{}}}",
             self.day,
             crate::world::date_label(self.day.saturating_sub(1)),
             self.day,
@@ -1035,7 +1051,8 @@ impl Simulation {
             chamber_json,
             senate_json,
             bills_json.join(","),
-            self.directives.len()
+            self.directives.len(),
+            self.llm_status_json()
         );
         fs::write(web_dir.join("state.json"), state)?;
         if let Some(ed) = &self.latest_edition {
@@ -1469,6 +1486,39 @@ impl Simulation {
             }
         }
 
+        // 2c. LLM-written stories: kept in a short queue so they get printed rather than
+        // discarded after a single day, and expire after a week.
+        let llm_now: Vec<Story> = self
+            .llm_queue
+            .iter()
+            .filter(|(_, born)| day.saturating_sub(*born) <= 6)
+            .take(4)
+            .map(|(st, _)| st.clone())
+            .collect();
+        for story in llm_now {
+            let app = appetite[story.topic.min(15)];
+            let tone = story.tone_gov;
+            let weight = story.weight;
+            let sens = if story.sensitive || tone < -0.5 { 1.0 } else { 0.0 };
+            let feat = [
+                app,
+                tone,
+                weight,
+                0.15,
+                1.0,
+                2.0,
+                sens,
+                0.15,
+                1.0,
+                (app * 0.5 + 0.35).clamp(0.0, 1.5),
+            ];
+            cands.push(CandidateMeta {
+                story,
+                headline_idx: None,
+                feat,
+            });
+        }
+
         // 3. Special happened-events from the world (bills, elections, midterms).
         let pending: Vec<Story> = self.pending_stories.drain(..).collect();
         for story in pending {
@@ -1720,13 +1770,22 @@ impl Simulation {
         if bill_opt.is_none() {
             bill_opt = self.renovelle.pop();
         }
-        let bill = match bill_opt {
+        let mut bill = match bill_opt {
             Some(b) => b,
             None => match propose_bill(&self.parties, &govt, &self.policy, day) {
                 Some(b) => b,
                 None => return,
             },
         };
+        // Optional LLM narrator: a realistic Dutch bill title and one-line explanation.
+        let dir_label = self
+            .directives
+            .iter()
+            .find(|d| d.kind == Kind::Decision && d.bill_filed && d.topic == bill.issue)
+            .map(|d| d.label.clone());
+        if let Some(title) = self.llm_bill_title(&bill, day, dir_label.as_deref()) {
+            bill.title = title;
+        }
         let bill_for_log = bill.clone();
         let (passed_lower, yes_lower) = vote_chamber(&self.parties, &govt, &bill, &mut self.rng.derive(8300 + day as u64));
         let topic = bill_for_log.issue;
@@ -1747,10 +1806,16 @@ impl Simulation {
                 review_day,
                 yes_lower,
             });
-            let headline = format!("Tweede Kamer backs {} bill; Senate to review", ISSUES[topic]);
+            let short_title = bill_for_log
+                .title
+                .split(" — ")
+                .next()
+                .unwrap_or(&bill_for_log.title)
+                .to_string();
+            let headline = format!("Tweede Kamer backs {}; Senate to review", short_title);
             let body = format!(
-                "The Tweede Kamer voted in favour ({} seats) of the {} bill, moving the policy dial from {:.0} toward {:.0}. The Eerste Kamer will scrutinise the text from {} before its final vote; senators cannot amend it and the cabinet has no automatic majority there.",
-                yes_lower, ISSUES[topic], bill_for_log.old_position, bill_for_log.new_position, date_label(review_day)
+                "The Tweede Kamer voted in favour ({} seats) of {} ({}), moving the policy dial from {:.0} toward {:.0}. The Eerste Kamer will scrutinise the text from {} before its final vote; senators cannot amend it and the cabinet has no automatic majority there.",
+                yes_lower, bill_for_log.title, ISSUES[topic], bill_for_log.old_position, bill_for_log.new_position, date_label(review_day)
             );
             self.pending_stories.push(Story {
                 topic,
@@ -1945,6 +2010,22 @@ impl Simulation {
                 chosen.push(st);
             }
         }
+        // LLM-written stories get a guaranteed slot (second story, or the lead when the
+        // page is otherwise empty) so the narrator actually reaches the printed paper.
+        if let Some((st, _)) = self
+            .llm_queue
+            .iter()
+            .find(|(_, born)| day.saturating_sub(*born) <= 6)
+            .cloned()
+        {
+            if !chosen.iter().any(|c| c.headline == st.headline) {
+                let pos = if chosen.is_empty() { 0 } else { 1.min(chosen.len()) };
+                chosen.insert(pos, st);
+                if chosen.len() > 5 {
+                    chosen.pop();
+                }
+            }
+        }
         // Update active story threads and topic coverage for what was chosen.
         for (hi, _) in &chosen_meta {
             if let Some(idx) = hi {
@@ -1979,6 +2060,9 @@ impl Simulation {
             self.cfg.no_censor,
             &poll_line,
         );
+        let printed: Vec<String> = edition.stories.iter().map(|s| s.headline.clone()).collect();
+        self.llm_queue
+            .retain(|(st, born)| !printed.contains(&st.headline) && day.saturating_sub(*born) <= 6);
         let scandal_today = edition.stories.iter().any(|s| s.section == "Scandal");
         let censored_today = edition.censored;
         self.total_censored += edition.censored;
@@ -2329,8 +2413,298 @@ impl Simulation {
             ));
         }
         self.latest_edition = Some(edition);
+        self.llm_tick(day);
         self.day += 1;
         Ok(())
+    }
+
+    // ---- Optional LLM narrator (news + bill texts) -------------------------------------
+
+    fn llm_status_json(&self) -> String {
+        let base = self.llm.public_json();
+        let extra = format!(
+            ",\"last_error\":\"{}\",\"generated\":{},\"pending\":{},\"last_day\":{}",
+            llm::clean(&self.llm_last_error, 200),
+            self.llm_generated,
+            if self.llm_inflight.is_some() { 1 } else { 0 },
+            self.llm_last_day.map(|d| d.to_string()).unwrap_or_else(|| "null".to_string())
+        );
+        format!("{}{}}}", base.trim_end_matches('}'), extra)
+    }
+
+    fn topic_section(topic: usize) -> &'static str {
+        match topic {
+            0 | 4 => "Economy",
+            1 | 2 | 3 | 7 => "Society",
+            5 => "Housing",
+            6 | 12 | 13 => "Politics",
+            8 => "Climate",
+            9 => "Rural",
+            10 => "World",
+            11 => "Crime",
+            14 => "Tech",
+            15 => "Infrastructure",
+            _ => "Society",
+        }
+    }
+
+    fn llm_context_block(&self, day: u32) -> String {
+        let mut u = String::new();
+        u.push_str(&format!("Dag {} ({}).\n", day + 1, crate::world::date_label(day)));
+        if let Some(g) = &self.govt {
+            let names: Vec<String> = g
+                .coalition
+                .iter()
+                .map(|p| format!("{} ({})", self.parties[*p].name, self.parties[*p].abbr))
+                .collect();
+            u.push_str(&format!(
+                "Regering: coalitie {}; premier {} ({}). Goedkeuring regering: {:.0}%.\n",
+                names.join(", "),
+                g.pm_name,
+                self.parties[g.pm_party].abbr,
+                g.approval
+            ));
+        } else {
+            u.push_str("Regering: demissionair; er komen verkiezingen aan.\n");
+        }
+        let mut ranked: Vec<usize> = (0..NPARTIES).collect();
+        ranked.sort_by(|a, b| self.parties[*b].poll.total_cmp(&self.parties[*a].poll));
+        u.push_str("Peilingen: ");
+        u.push_str(
+            &ranked
+                .iter()
+                .take(6)
+                .map(|p| {
+                    format!(
+                        "{} {} {:.1}%",
+                        self.parties[*p].abbr, self.parties[*p].leader_name, self.parties[*p].poll * 100.0
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
+        u.push_str(&format!(
+            ".\nEconomie: groei {:.1}%, inflatie {:.1}%, werkloosheid {:.1}%, staatsschuld {:.0}% bbp.\n",
+            self.economy.growth * 100.0,
+            self.economy.inflation * 100.0,
+            self.economy.unemployment * 100.0,
+            self.economy.debt * 100.0
+        ));
+        let anger = self.citizens.iter().map(|c| c.anger * c.weight).sum::<f32>()
+            / self.citizens.iter().map(|c| c.weight).sum::<f32>().max(1e-6);
+        let turnout = self.citizens.iter().map(|c| c.turnout * c.weight).sum::<f32>()
+            / self.citizens.iter().map(|c| c.weight).sum::<f32>().max(1e-6);
+        u.push_str(&format!(
+            "Samenleving: woede {:.2}, onrust {:.2}, vertrouwen in de krant {:.2}, persvrijheid {:.0}/100, democratie {:.0}/100, opkomst {:.0}%.\n",
+            anger, self.unrest, self.press.trust, self.press_freedom, self.democracy, turnout * 100.0
+        ));
+        if !self.directives.is_empty() {
+            u.push_str("Actieve ontwikkelingen:\n");
+            for d in &self.directives {
+                u.push_str(&format!(
+                    "- {} (kracht {:.1}, nog {} dagen)\n",
+                    d.label, d.strength, d.days_left
+                ));
+            }
+        }
+        if let Some(ed) = &self.latest_edition {
+            let lines: Vec<String> = ed
+                .stories
+                .iter()
+                .take(5)
+                .map(|st| format!("{} ({})", st.headline, ISSUES[st.topic.min(15)]))
+                .collect();
+            if !lines.is_empty() {
+                u.push_str("Koppen in de krant van vandaag:\n");
+                for l in lines {
+                    u.push_str(&format!("- {}\n", l));
+                }
+            }
+        }
+        if !self.bills_recent.is_empty() {
+            u.push_str("Recente wetsvoorstellen:\n");
+            for b in self.bills_recent.iter().rev().take(4) {
+                u.push_str(&format!(
+                    "- {} [{}] op {} ({} stemming {})\n",
+                    b.title,
+                    ISSUES[b.issue.min(15)],
+                    b.day,
+                    b.stage,
+                    if b.passed { "aangenomen" } else { "verworpen" }
+                ));
+            }
+        }
+        u
+    }
+
+    fn llm_news_prompt(&self, day: u32) -> (String, String) {
+        let system = "Je bent de chef nieuwsredactie van De Civis Gazette, een Nederlandse kwaliteitskrant die de politieke werkelijkheid van een gesimuleerd Nederland (Civis-NL) verslaat. Schrijf uitsluitend in vloeiend Nederlands, in de stijl van een serieuze landelijke krant. Je krijgt de toestand van vandaag: regering, peilingen, economie, sentiment en actieve ontwikkelingen. Baseer elk bericht daarop en verzin geen cijfers of uitslagen die er niet staan. Gebruik de echte namen van partijleiders en de premier uit de toestand; verzin concrete burgers, woordvoerders en Kamerleden met nieuwe Nederlandse namen. Geen echte buitenlandse politici. Varieer onderwerp, invalshoek en toon: niet elk bericht is negatief; een enkele keer is er oprecht goed nieuws, een menselijk verhaal of een luchtige reportage. De teksten moeten nieuw zijn en niet lijken op de krant van gisteren. Geef ALLEEN geldige JSON terug: een array met precies het gevraagde aantal objecten, elk met de sleutels \"topic\" (getal), \"tone\" (getal -0.8 tot 0.6), \"headline\" (korte krantenkop zonder aanhalingstekens) en \"body\" (twee tot drie alinea's, gescheiden door \\n\\n, 60-140 woorden per alinea).";
+        let mut u = String::new();
+        u.push_str(&format!(
+            "Toestand:\n{}\n",
+            self.llm_context_block(day)
+        ));
+        u.push_str("Onderwerpen (index: naam): 0 belastingen, 1 uitkeringen en sociale zekerheid, 2 zorg, 3 onderwijs, 4 pensioenen, 5 wonen, 6 migratie en asiel, 7 integratie, 8 klimaat en energie, 9 landbouw en platteland, 10 defensie en buitenland, 11 veiligheid en criminaliteit, 12 burgerlijke vrijheden, 13 bestuur en regio, 14 digitalisering en data, 15 infrastructuur.\n");
+        u.push_str(&format!(
+            "Schrijf {} nieuwe berichten voor de krant van morgen. Wissel onderwerpen af, ook als er actieve ontwikkelingen zijn; geef die wel ruim aandacht. Variatie-nonce: {}. Lever alleen de JSON-array.\n",
+            self.llm.stories, llm::nonce()
+        ));
+        (system.to_string(), u)
+    }
+
+    fn llm_tick(&mut self, day: u32) {
+        // Reload settings every day so the web Settings panel takes effect without a restart.
+        let fresh = llm::Settings::load(&self.cfg.out_dir);
+        let changed = fresh.enabled != self.llm.enabled
+            || fresh.endpoint != self.llm.endpoint
+            || fresh.model != self.llm.model
+            || fresh.api_key != self.llm.api_key
+            || fresh.stories != self.llm.stories
+            || fresh.cadence_days != self.llm.cadence_days
+            || (fresh.temperature - self.llm.temperature).abs() > 1e-4;
+        if changed {
+            self.llm = fresh;
+            if !self.llm.configured() {
+                self.llm_inflight = None;
+            }
+        }
+        // Collect an outstanding reply.
+        if let Some(rx) = &self.llm_inflight {
+            match rx.try_recv() {
+                Ok(Ok(text)) => {
+                    self.llm_inflight = None;
+                    let added = self.ingest_llm_news(&text, day);
+                    self.llm_generated += added;
+                    self.llm_last_day = Some(day);
+                    self.llm_last_error.clear();
+                }
+                Ok(Err(e)) => {
+                    self.llm_inflight = None;
+                    self.llm_last_error = llm::clean(&e, 220);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.llm_inflight = None;
+                }
+            }
+        }
+        if !self.llm.configured() || self.llm_inflight.is_some() {
+            return;
+        }
+        let cadence = self.llm.cadence_days.max(1);
+        if day % cadence != 0 {
+            return;
+        }
+        let (system, user) = self.llm_news_prompt(day);
+        let settings = self.llm.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let res = settings.complete(&system, &user, 1200, 45);
+            let _ = tx.send(res);
+        });
+        self.llm_inflight = Some(rx);
+    }
+
+    fn ingest_llm_news(&mut self, text: &str, day: u32) -> u32 {
+        let Some(j) = llm::extract_json(text) else {
+            self.llm_last_error = "model reply contained no JSON".to_string();
+            return 0;
+        };
+        let items: Vec<&crate::scenario::Json> = match &j {
+            crate::scenario::Json::Arr(a) => a.iter().collect(),
+            crate::scenario::Json::Obj(_) => vec![&j],
+            _ => Vec::new(),
+        };
+        let mut added = 0u32;
+        let mut seen: Vec<String> = self
+            .latest_edition
+            .iter()
+            .flat_map(|e| e.stories.iter().map(|s| s.headline.to_lowercase()))
+            .collect();
+        for it in items {
+            if added >= self.llm.stories {
+                break;
+            }
+            let topic = it.num("topic").unwrap_or(0.0).round() as i64;
+            let topic = topic.clamp(0, 15) as usize;
+            let headline = llm::clean(it.str("headline").unwrap_or(""), 120);
+            let body = llm::clean(it.str("body").unwrap_or(""), 1600);
+            if headline.len() < 12 || body.len() < 40 {
+                continue;
+            }
+            let hl_key = headline.to_lowercase();
+            if seen.iter().any(|h| *h == hl_key) {
+                continue;
+            }
+            seen.push(hl_key);
+            let tone = it.num("tone").unwrap_or(0.0) as f32;
+            let tone = if tone.is_finite() { tone.clamp(-0.8, 0.6) } else { 0.0 };
+            self.llm_queue.push((
+                Story {
+                    topic,
+                    section: Self::topic_section(topic),
+                    headline,
+                    body,
+                    tone_gov: tone,
+                    target_party: None,
+                    tone_target: 0.0,
+                    weight: 1.35,
+                    sensitive: matches!(topic, 6 | 7 | 12) && tone < -0.35,
+                },
+                day,
+            ));
+            added += 1;
+        }
+        let _ = day;
+        if added == 0 && self.llm_last_error.is_empty() {
+            self.llm_last_error = "model reply had no usable stories".to_string();
+        }
+        added
+    }
+
+    /// Ask the LLM for a realistic Dutch bill title + one-line explanation. Synchronous and
+    /// only used on legislative days (once every ten days); falls back to the procedural
+    /// title on any failure.
+    fn llm_bill_title(&mut self, bill: &Bill, day: u32, directive_label: Option<&str>) -> Option<String> {
+        if !self.llm.configured() {
+            return None;
+        }
+        let system = "Je bent een Nederlandse wetgevingsjurist bij het ministerie van Justitie en Veiligheid. Bedenk een geloofwaardige Nederlandse wetsnaam voor een wetsvoorstel, in de stijl van 'Wet betaalbare huur' of 'Wijziging van de Wet op de zorgtoeslag'. Geef daarna een korte toelichting van maximaal 15 woorden, gescheiden door ' — '. Gebruik geen aanhalingstekens. Geef ALLEEN geldige JSON: {\"title\": \"Wet ... — toelichting\"}.";
+        let mut u = format!(
+            "Onderwerp van het wetsvoorstel: {}. Huidige beleidswaarde {:.0}, beoogde waarde {:.0} op een schaal van 0-100 ({}).\n",
+            ISSUES[bill.issue.min(15)],
+            bill.old_position,
+            bill.new_position,
+            if bill.new_position >= bill.old_position { "aanscherping/uitbreiding" } else { "verruiming/afbouw" }
+        );
+        if let Some(l) = directive_label {
+            u.push_str(&format!("Politieke opdracht: {}.\n", l));
+        }
+        if let Some(g) = &self.govt {
+            let names: Vec<&str> = g.coalition.iter().map(|p| self.parties[*p].abbr).collect();
+            u.push_str(&format!("Kabinet: {} onder premier {}.\n", names.join("-"), g.pm_name));
+        }
+        u.push_str(&format!("{}", self.llm_context_block(day)));
+        u.push_str(&format!("Variatie-nonce: {}.", llm::nonce()));
+        match self.llm.complete(&system, &u, 120, 15) {
+            Ok(text) => {
+                let raw = llm::extract_json(&text)
+                    .and_then(|j| j.str("title").map(|s| s.to_string()))
+                    .unwrap_or_else(|| text.clone());
+                let title = llm::clean(&raw, 150);
+                if title.len() >= 8 {
+                    self.llm_last_error.clear();
+                    Some(title)
+                } else {
+                    self.llm_last_error = "bill title reply too short".to_string();
+                    None
+                }
+            }
+            Err(e) => {
+                self.llm_last_error = llm::clean(&e, 220);
+                None
+            }
+        }
     }
 }
 

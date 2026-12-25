@@ -601,3 +601,15 @@ and Peilingwijzer sources before being written into the scenario file.
   `/opt/civis` 1.9 MB.
 - Seed facts verified from parlement.com (seat distribution per 20-12-2026), the 2025
   election result summaries, and Peilingwijzer source data (Nov 2026 polls).
+
+## 12. P8 — Optional LLM narrator (news + bills)
+
+Add a Settings tab with an OpenAI-compatible endpoint, API key, model, temperature, cadence
+and stories-per-batch. When enabled, a background thread (via system curl, no Rust deps)
+writes fresh Dutch news stories grounded in the live state (cabinet, polls, economy,
+sentiment, directives, today's headlines, recent bills) and realistic Dutch bill titles +
+one-line explanations on legislative days. Stories enter the normal sentiment loop and get
+a guaranteed slot; bills fall back to procedural titles on error. Disabled/absent settings
+keep the simulation deterministic and bit-for-bit reproducible. Key stored 0600 in
+`<run_dir>/llm.json`, never exposed by the API, bound to the endpoint it was saved for.
+Details: `docs/nl-llm.md`.

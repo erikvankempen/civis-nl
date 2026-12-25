@@ -5,6 +5,7 @@ mod economy;
 mod editor;
 mod elections;
 mod government;
+mod llm;
 mod neural;
 mod newsgen;
 mod parties;
