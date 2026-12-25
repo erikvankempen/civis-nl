@@ -1,7 +1,7 @@
 # Civis-NL — a real-data-grounded fork of Civis
 
 **Author:** Bartholomeus van Eynthoven
-**Status:** plan, v0.1 — no code written yet
+**Status:** plan, v0.2 — approved 25-12-2026, no code written yet
 **Upstream:** `erikvankempen/civis` (commit 1b578d3, 2026-12-25)
 
 Civis-NL is a fork of Civis in which the country is the Netherlands as it actually
@@ -168,6 +168,8 @@ reproducible; panel files are small (<50 MB total); raw up to ~1.5 GB (fits N-1'
   (MediaCloud → RSS/archive → Wikipedia/Wikinews); if GDELT stays blocked, news volume
   and tone come from MediaCloud plus a hand-built monthly topic index from archived
   front pages of NOS/RTL/NU.nl/Volkskrant/AD/Trouw/FD/Telegraaf/De Limburger/DVHN/Reformatorisch Dagblad.
+  **Decided 25-12-2026:** do not chase pre-2017 backfill; the news panel starts at
+  2017 and backtests start with 2023 (2025 is the primary test).
 - Topic tagging: 16-issue keyword lexicon + Dutch sentiment lexicon, hand-validated on
   200 headlines per topic (report precision/recall; require ≥0.85 agreement on the
   validation set before panels are frozen).
@@ -318,7 +320,7 @@ crate's `Mlp`.
 ## 7. Fork, integration and deployment
 
 - Local fork: `/root/tools/civis-nl` (branch `nl`), upstream remote kept. GitHub repo
-  `civis-nl` to be created on approval.
+  `erikvankempen/civis-nl` created and pushed with both `master` and `nl`.
 - **Scenario-driven, not hard-coded.** Replace `world.rs` constants with a loader for
   `data/nl/scenario/seed_<date>.json` (provinces, parties, leaders, positions, seats,
   calendar, issue list) and keep English fiction as the default scenario so upstream
@@ -404,23 +406,19 @@ Total ≈ 11–12 working days / ~2–3 weeks at Erik's pace. First review point
 8. Backtest gate: 2025 election MAE ≤3 seats per party, top-3 set correct; poll model
    held-out MAE ≤2.5 seats.
 
-**Open decisions for you**
+**Decisions (answered 25-12-2026 — all confirmed)**
 
-1. **Seed date**: 2026-12-25 (default) — or start from the 2025 election night, or at
-   a future 2027 election? Everything downstream (scenario, backtest cut, poll
-   baseline) keys off this.
-2. **Real names**: real party leaders/PM and real party names (default) — or real
-   parties with fictional leaders, to avoid simulating named individuals?
-3. **Public or private site**: public `civis-nl.flugbahn.space` with disclaimers, or
-   tailnet-only until licensing and likeness are settled?
-4. **News archive effort**: how hard to push on MediaCloud/paid archives for
-   2012–2017 backfill, or accept GDELT-from-2017 and do backtests only from 2023?
-5. **Scale**: keep 4,000 micro-citizens / 60 cohorts (default, matches N-1) or expand
-   once the pretrained model is in place?
-6. **Headline language**: Dutch headlines with English UI (default), or all-English
-   to match upstream styling?
-7. **GitHub**: create `erikvankempen/civis-nl` now and push the fork (including this
-   plan), or keep it local until P1 data is in?
+1. **Seed date**: 2026-12-25, with the Jetten D66–VVD–CDA minority cabinet and the
+   current Chamber composition.
+2. **Real names**: real party names, leaders and public officeholders as the starting
+   state; all other candidates and citizens fictional; visible simulation disclaimer.
+3. **Public site**: public `civis-nl.flugbahn.space` with disclaimer; real headline
+   text stays off the public site (training data only).
+4. **News backfill**: do not chase pre-2017; news panel from 2017, backtests from 2023
+   with 2025 as the primary election test.
+5. **Scale**: keep 4,000 weighted micro-citizens and 60 cohorts.
+6. **Language**: Dutch headlines in the Gazette, English UI labels.
+7. **GitHub**: `erikvankempen/civis-nl` created and pushed (this plan included).
 
 **Calls I made — correct any**: fork path and branch, Node-ETL/Rust-trainer split,
 seed state (2026-12-25, Jetten minority cabinet, 15 parties, 12 provinces, current
