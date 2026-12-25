@@ -349,7 +349,8 @@ crate's `Mlp`.
 | **P4 World calibration** | scenario seed 2026-12-25 (parties, seats, cabinet, provinces, positions); population weights; economic rules refit; golden state test | 60-day smoke run on seed passes invariants; seed values match sources | 1 d |
 | **P5 Pretraining** | train EconomyNet, AgendaNet, CohortOpinionNets, PartyFocusPrior, EditorPrior; manifests; backtests 2023/2025; iterate until gates | all model gates met on 2025/2026 holdout; checkpoints + report committed | 3 d |
 | **P6 Integration & validation** | load checkpoints in sim; residual economy hook; ablations; 365-day multi-seed runs; 2025 election in-sim replay; dashboard/province relabel; deploy `civis-nl.flugbahn.space` | simulation gates met; live site shows NL seed; ablation table in report | 2 d |
-| **P7 Docs & refresh** | README-NL, `docs/nl-calibration.md`, licence table, quarterly refresh script + cron doc | docs complete; refresh dry-run passes | 0.5 d |
+| **P7 Control centre** | reset to seed; directive queue (`POST /api/control`): topic × direction × province scope × duration; government-decision bills; province-specific topic sensitivity; forward-generated headlines/threads; control-centre UI tab | reset reproduces day-0 state bit-for-bit; a provincial migration or recession directive visibly moves salience, news mix and regional KPIs within 30 days while national invariants hold; 365-day runs still pass gates | 1.5 d |
+| **P8 Docs & refresh** | README-NL, `docs/nl-calibration.md`, licence table, quarterly refresh script + cron doc | docs complete; refresh dry-run passes | 0.5 d |
 
 Total ≈ 11–12 working days / ~2–3 weeks at Erik's pace. First review point after P1
 (data in hand, calibration numbers visible); second after P5 (model gates).
@@ -424,6 +425,98 @@ Total ≈ 11–12 working days / ~2–3 weeks at Erik's pace. First review point
 seed state (2026-12-25, Jetten minority cabinet, 15 parties, 12 provinces, current
 splits), hybrid pretraining roster and net sizes, temporal split and acceptance
 numbers, real-headlines-for-training-only, offline pretraining budget on N-1.
+
+---
+
+## 11. P7 — Control centre: reset, directives, forward news
+
+Premise: the live world should be steerable from the page instead of only replaying the
+2017–2025 NOS headline corpus. Erik's steer (25-12): a control centre; political topics have
+very different local weight across the twelve provinces, so directives carry a province scope.
+
+### 11.1 Reset
+
+- `POST /api/control {"cmd":"reset"}`: the main loop replaces `Simulation` with a fresh
+  `Simulation::new(cfg)` from the same seed/scenario and the trained checkpoints (day 0,
+  initial polls, cabinet, economy snapshot, editor/policy nets at their pretrained state).
+  Existing output files move to `<out_dir>/archive/<timestamp>/` (kept for inspection) and
+  the control state clears. Determinism test: initial `web/state.json` hash equals a fresh
+  start; a second reset repeats it.
+
+### 11.2 Control channel
+
+- Extend `web.rs` with `POST /api/control` (JSON, ≤4 KB body) appending to
+  `run_dir/control.jsonl`, and `GET /api/control` returning the active directive list and
+  the option catalogue. The sim thread drains the queue at the start of each day
+  (`drain_control()`); active directives live in `Simulation.directives` and persist to
+  `run_dir/directives.json` so a service restart keeps them.
+- Two directive kinds:
+  - **Pressure** (`kind:"pressure"`): topic 0–15, direction ±1, strength 1–3, duration days
+    (30/120/365), province scope `all | [province indices]`. A world development — migration
+    pressure, housing shortage, recession, energy price shock, crime wave, health crisis,
+    drought/nitrogen dispute.
+  - **Decision** (`kind:"decision"`): cabinet action on a topic; enters the normal
+    legislative pipeline as a bill toward `direction` of 10–25 policy points on the next
+    legislative slot; Chamber and Senate vote with existing rules; passed → policy moves,
+    fiscal impulse to the economy, story; failed → story and approval ding. Province scope
+    optional for regional spending variants.
+- UI: a **Control** tab on the page: Reset button (with confirm), preset buttons
+  (Migration worsens / eases, Housing crisis, Recession, Energy shock, Health crisis,
+  Crime wave) each a bundle of directives, a per-topic table with Worsens / Eases and a
+  province multi-select (default all), strength and duration, government-decision buttons,
+  and a live list of active directives with day countdowns and cancel.
+
+### 11.3 Province-specific influence
+
+- `PROVINCE_TOPIC_SENSITIVITY[12][16]` (generated from `build_scenario.mjs` into the seed
+  JSON and `world_consts.rs`), calibrated qualitatively from Dutch geography: asylum
+  reception/crime higher in Drenthe, Groningen, Friesland, Zuid-Holland; housing in
+  Noord-Holland, Utrecht, Zuid-Holland; agriculture/nitrogen in Drenthe, Overijssel,
+  Friesland, Gelderland; energy in Groningen, Zeeland; defence lowest local; etc.
+- Pressure scales per province by sensitivity: daily salience bump applied only to that
+  province's citizens, generated local headlines weight by it, and the regional tab shows
+  the affected provinces diverging (approval, top concern, anger). The editor sees
+  province-tagged candidates; citizens outside the province still read national coverage
+  with a weaker spillover (0.3×).
+- Regional real effects: pressure can also move the province's economic perception/unrest
+  and (for economy/energy topics) feed the national economy weakly.
+
+### 11.4 Forward news generation (no corpus regurgitation)
+
+- New `src/newsgen.rs`: for each topic and direction, multi-stage template banks
+  (onset → escalation → resolution) with live slots (minister, party leader, province,
+  city, numbers from current state: approval, economy, unemployment, asylum backlog,
+  housing queue). A directive opens a `GeneratedThread` with severity from strength;
+  stages advance every few days while the directive runs, and a resolution story closes it.
+- Generated stories enter `make_candidates` alongside corpus stories (same editor scoring;
+  feature `special`/stage set from the generated thread) with weight scaled by pressure ×
+  sensitivity; when no directive touches a topic the corpus continues as today. Test:
+  during a migration directive ≥40 % of migration candidates are generated and no
+  generated headline duplicates a corpus line.
+- Province-local variants use the province name/cities and local angle; national stories
+  use the national template. All generation is deterministic from `rng.derive(day, slot)`.
+
+### 11.5 Tests and gates
+
+- Reset determinism; directive lifecycle (start, decay, end, cancel, persist across new());
+  province scope touches only that province's salience (unit test with two regions);
+  generated-thread continuity and no corpus duplicates; decision directive enters
+  `politics.jsonl` and moves `policy[issue]` on pass; 365-day × 3-seed run with a
+  120-day migration directive passes the existing simulation gates and shows regional
+  divergence; endpoint tests for `POST /api/control` (accept/405/400); UI click-through in a
+  real browser for reset + preset + cancel.
+
+### 11.6 Open decisions (defaults chosen)
+
+1. Reset = full world + nets to day-0 seed state (default). Alternative: a lighter reset of
+   online learning only — can be a second button if wanted.
+2. Government decisions take the real parliamentary route (default, may fail in the
+   minority cabinet); immediate decree variant is not included.
+3. Province scope defaults to all provinces; per-topic sensitivity matrix is qualitative
+   (hand-curated, documented) not fitted to data.
+4. Pressure strength/duration: strength 1–3 (default 2), duration default 120 d; clicking
+   again extends.
+
 
 ---
 
