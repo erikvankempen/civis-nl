@@ -91,8 +91,13 @@ impl Citizen {
                     (self.leader_warmth[p] + 0.020 * s.tone_target * attention).clamp(0.0, 1.5);
             }
         }
-        if s.section == "Scandal" && rng.chance(0.05 * attention) {
-            self.trust_press = (self.trust_press - 0.01).clamp(0.0, 1.0);
+        // A documented scandal dents trust in the press; it does not destroy it.
+        if s.section == "Scandal" && rng.chance(0.04 * attention) {
+            self.trust_press = (self.trust_press - 0.006).clamp(0.05, 0.98);
+        }
+        // Credible, non-sensational reporting slowly rebuilds confidence in the press.
+        if s.tone_gov.abs() < 0.35 && rng.chance(0.08 * attention) {
+            self.trust_press = (self.trust_press + 0.002).clamp(0.05, 0.98);
         }
     }
 }
@@ -480,6 +485,17 @@ pub fn citizen_day(
         c.trust_gov = (c.trust_gov + 0.03 * (baseline_trust - c.trust_gov)
             + 0.002 * lived)
             .clamp(0.0, 1.0);
+        // Trust in the press has a personal baseline: it falls on scandals and censorship
+        // (seen or suspected) but is not a one-way ratchet — the young, educated and
+        // foreign-media readers settle a little higher, the suspicious a little lower.
+        let press_base = (0.52
+            + 0.030 * c.education as f32
+            - 0.090 * c.neuroticism
+            + 0.050 * ((c.media == 4) as i32 as f32))
+            .clamp(0.30, 0.70);
+        c.trust_press = (c.trust_press + 0.015 * (press_base - c.trust_press)).clamp(0.05, 0.98);
+        // Censorship awareness fades slowly unless renewed by a fresh blank window.
+        c.censorship_awareness = (c.censorship_awareness * 0.9975).clamp(0.0, 1.0);
         c.econ_perception = (c.econ_perception + 0.02 * (economy_approval - c.econ_perception))
             .clamp(0.0, 1.0);
         c.satisfaction = (c.satisfaction + 0.004 * lived).clamp(0.0, 1.0);
@@ -502,7 +518,7 @@ pub fn citizen_day(
             let p = 0.12 + 0.12 * c.education as f32 + 0.18 * ((c.media == 4) as i32 as f32);
             if rng.chance(p) {
                 c.censorship_awareness = (c.censorship_awareness + 0.10).clamp(0.0, 1.0);
-                c.trust_press = (c.trust_press - 0.035).clamp(0.0, 1.0);
+                c.trust_press = (c.trust_press - 0.025).clamp(0.05, 0.98);
                 c.trust_gov = (c.trust_gov - 0.025).clamp(0.0, 1.0);
                 c.anger = (c.anger + 0.04).clamp(0.0, 1.0);
             }

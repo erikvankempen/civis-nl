@@ -114,3 +114,30 @@ and the front end in `src/web.rs`.
 - Deployed to n1: binary and regenerated `world_consts.rs`/scenario + service restart;
   `https://civis-nl.flugbahn.space` checked for the Control centre tab, the chamber blocks
   and a POSTed directive.
+
+## Fix — press trust no longer regresses to zero
+
+Symptom reported 25-12-2026: trust in the press always slid to 0 over long runs. Cause: the
+citizen model had only negative updates for `trust_press` (scandal stories −0.01 with a 5 %
+chance per read; censorship blank notices −0.035) and no recovery term, while censorship
+incidents occurred often enough that the number decayed monotonically to the clamp.
+Equilibrium was literally zero.
+
+Fix (`src/people.rs`):
+- Personal baseline and reversion: each day every citizen moves 1.5 % toward
+  `press_base = 0.52 + 0.03·education − 0.09·neuroticism + 0.05·(foreign media)` (clamped
+  0.30–0.70). Trust settles where short-term incidents meet this baseline instead of running
+  to the floor.
+- Scandal penalty softened to −0.006 at a 4 % chance per read; censorship notice −0.025.
+- Credible, non-sensational reporting rebuilds trust slowly (+0.002 with an 8 % chance per
+  read of a story with `|tone_gov| < 0.35`).
+- Censorship awareness fades 0.25 % per day, so a quiet press can regain trust over time.
+- Trust clamps kept inside [0.05, 0.98] so it can neither die nor become 1.
+
+Measured (seed 3, 600 citizens, 1,460 days):
+- trust_press: 0.668 (day 0) → 0.535 (90) → 0.456 (365) → 0.482 (730) → 0.479 (1,095) →
+  0.478 (1,460); min 0.449, max 0.668.
+- Before the fix the same run was 0.674 (day 0) → 0.612 (90) → 0.525 (270) → 0.418 (364),
+  heading to 0 in a 4-year run.
+- Test `press_trust_does_not_collapse_to_zero` (730 days, 400 citizens): asserts minimum
+  > 0.15, final > 0.25 and < 0.85.

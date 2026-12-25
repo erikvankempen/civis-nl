@@ -2456,4 +2456,26 @@ mod tests {
         let sb = fs::read_to_string(cfg.out_dir.join("web/state.json")).unwrap();
         assert_eq!(sa, sb, "day-0 state must be identical for a reset");
     }
+
+    #[test]
+    fn press_trust_does_not_collapse_to_zero() {
+        let mut cfg = test_cfg(21, 730, 400);
+        cfg.out_dir = std::env::temp_dir().join("civis-test-presstrust");
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut sim = Simulation::new(cfg).unwrap();
+        sim.run().unwrap();
+        let vals: Vec<f32> = sim
+            .opinion_log
+            .iter()
+            .filter_map(|l| l.split("\"trust_press\":").nth(1))
+            .filter_map(|v| v.split([',', '}']).next())
+            .filter_map(|v| v.parse::<f32>().ok())
+            .collect();
+        assert!(vals.len() > 700);
+        let min = vals.iter().cloned().fold(f32::INFINITY, f32::min);
+        let last = *vals.last().unwrap();
+        assert!(min > 0.15, "press trust fell to {min}");
+        assert!(last > 0.25, "press trust collapsed to {last}");
+        assert!(last < 0.85, "press trust implausibly high: {last}");
+    }
 }
