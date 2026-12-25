@@ -98,3 +98,27 @@ Security notes:
   queued after the reply (no day-loop blocking).
 - Multi-provider quirks: endpoint must speak `/chat/completions` with `max_tokens`; some
   reasoning models may need a larger token budget for the 1,200-token news request.
+
+## Headline effects overview (structured, headlines only)
+
+Every printed headline gets a structured entry in `state.json["news_effects"]` (latest 100)
+and in the Gazette tab card **Headline effects — structured overview**. Each entry is
+headline-only (no body) with:
+
+- **topic** (16-issue index name), **direction** (`Worsens` / `Eases` / `Mixed`; LLM stories
+  return `direction` explicitly, else inferred from tone; directive threads use the
+  directive direction), **region** (province name or `National`; LLM stories return
+  `region` 0–11 or −1, else a province named in the headline; directive scope otherwise),
+  and **source** (`LLM` / `Directive` / `Newsroom`).
+- **KPI impact**: day-over-day change for the day the headline ran — approval (pp), trust in
+  government / press (pp), anger, unrest, turnout, confidence, growth, unemployment (pp),
+  press freedom & democracy (points), Gazette subscribers (count), plus the three largest
+  party-poll movers (pp). Association, not causation — the values are shared by the
+  edition's headlines. Shown as compact chips; today's edition expanded, the previous five
+  days collapsible.
+
+LLM prompt now asks for `direction` (+1 worsens / −1 improves / 0 mixed) and `region`
+(0–11 or −1) alongside `topic`, `tone`, `headline`, `body`; province indexes are listed in
+the prompt. LLM failures/timeouts unchanged (fallback to procedural; reasoning-friendly
+budgets: 15,000 tokens, 300 s news / 120 s bill, raised per operator request).
+

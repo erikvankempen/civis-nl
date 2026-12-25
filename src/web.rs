@@ -463,6 +463,12 @@ svg{display:block}
 .chamber-row .n{text-align:right;font-variant-numeric:tabular-nums}
 .chamber-head{font-family:Georgia,serif;font-size:18px;font-weight:600;margin:4px 0 2px}
 .bill-row{font-family:system-ui,sans-serif;font-size:12px;border-bottom:1px dotted var(--rule);padding:5px 0}
+.eff-row{border-bottom:1px solid var(--rule);padding:7px 0}
+.eff-head{font-family:Georgia,serif;font-size:15px;font-weight:600;line-height:1.25}
+.eff-meta{margin:3px 0}
+.eff-chips{display:flex;flex-wrap:wrap;gap:4px;font-family:system-ui,sans-serif;font-size:11px}
+.eff-chip{border:1px solid var(--rule);border-radius:99px;padding:1px 7px;background:rgba(255,255,255,.5);white-space:nowrap}
+.eff-chip .small{margin-right:3px}
 .badge{display:inline-block;font-family:system-ui,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:1px 6px;border-radius:99px;border:1px solid var(--rule);margin-right:5px}
 .badge.ok{color:#2e7d32;border-color:#2e7d32}.badge.bad{color:var(--red);border-color:var(--red)}
 </style>
@@ -530,6 +536,24 @@ function activateTab(){
   document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('active',a.dataset.tab===name));
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
+function effNum(v,dec){const n=Number(v)||0;return (n>0?'+':'')+n.toFixed(dec||2);}
+function storyEffects(s){
+  const list=s.news_effects||[];
+  if(!list.length)return '';
+  const day=list[list.length-1].day;
+  const latest=list.filter(e=>e.day===day);
+  const row=e=>{
+    const k=e.kpi||{};
+    const parts=[['Approval',k.approval_pp],['Trust gov',k.trust_gov_pp],['Trust press',k.trust_press_pp],['Anger',k.anger_pp],['Unrest',k.unrest_pp],['Turnout',k.turnout_pp],['Confidence',k.confidence_pp],['Growth',k.growth_pp],['Unemployment',k.unemployment_pp]];
+    const chips=parts.map(([n,v])=>`<span class="eff-chip"><span class="small">${n}</span>${effNum(v,2)}pp</span>`).join('');
+    const extra=`<span class="eff-chip"><span class="small">Subs</span>${effNum(k.subscribers,0)}</span><span class="eff-chip"><span class="small">Press free</span>${effNum(k.press_freedom,2)}</span><span class="eff-chip"><span class="small">Democracy</span>${effNum(k.democracy,2)}</span>`;
+    const mv=(e.movers||[]).map(m=>`<span class="eff-chip"><span class="small">${esc(m.party)}</span>${effNum(m.delta_pp,2)}pp</span>`).join('');
+    return `<div class="eff-row"><div class="eff-head">${esc(e.headline)}</div><div class="eff-meta"><span class="badge">${esc(e.topic)}</span><span class="badge">${esc(e.direction)}</span><span class="badge">${esc(e.region)}</span><span class="badge">${esc(e.source)}</span></div><div class="eff-chips">${chips}${extra}${mv}</div></div>`;
+  };
+  const days=[...new Set(list.map(e=>e.day))].sort((a,b)=>b-a);
+  const older=days.filter(d=>d!==day).slice(0,5).map(d=>`<details><summary class="small">Day ${d} — ${esc((list.find(e=>e.day===d)||{}).date||'')}</summary>${list.filter(e=>e.day===d).map(row).join('')}</details>`).join('');
+  return `<div class="card"><h2>Headline effects — structured overview</h2><div class="small">Day-over-day KPI change on the day each headline ran (association, not causation; shared by the edition's headlines). Source LLM = narrator-written.</div>${latest.map(row).join('')}${older}</div>`;
+}
 function renderGazette(s,politics,events){
   if(s.starting){document.getElementById('app').innerHTML='<div class="kicker">The first day is beginning in Den Haag…</div>';return;}
   const gov=s.gov?`<b>${esc(s.gov.coalition.join('–'))}</b><div class="small">Prime Minister ${esc(s.gov.pm)} · ${s.gov.days} days in office · approval ${s.approval.toFixed(1)}%</div>`:`<b>Caretaker government</b><div class="small">No coalition; next election day ${s.next_election_day}</div>`;
@@ -540,6 +564,7 @@ function renderGazette(s,politics,events){
   <h1 class="lead">${esc(s.lead?.headline||'No lead story')}</h1>
   <p class="dek">${esc(s.lead?.body||'')}</p>
   ${cens}
+  ${storyEffects(s)}
   <div class="grid">
     <div>
       <div class="card"><h2>In this edition</h2><ul class="news">${headlines}</ul></div>

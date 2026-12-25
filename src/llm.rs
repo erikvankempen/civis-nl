@@ -44,6 +44,18 @@ impl Default for Settings {
     }
 }
 
+/// OpenCode's gateway expects bare model ids (e.g. `kimi-k3`); the `opencode-go/` prefix is
+/// only for OpenCode's own config files. Strip it when the endpoint is opencode.ai.
+pub fn normalize_model(endpoint: &str, model: &str) -> String {
+    let m = model.trim();
+    if endpoint.contains("opencode.ai") {
+        if let Some(rest) = m.strip_prefix("opencode-go/") {
+            return rest.to_string();
+        }
+    }
+    m.to_string()
+}
+
 pub fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for ch in s.chars() {
@@ -97,6 +109,7 @@ impl Settings {
         if let Some(v) = j.str("model") {
             s.model = v.to_string();
         }
+        s.model = normalize_model(&s.endpoint, &s.model);
         if let Some(v) = j.num("temperature") {
             s.temperature = (v as f32).clamp(0.0, 1.5);
         }
@@ -186,21 +199,28 @@ impl Settings {
         );
         let url = self.chat_url();
         let auth = format!("Authorization: Bearer {}", self.api_key.trim());
+        let mut args: Vec<String> = vec![
+            "-sS".to_string(),
+            "--max-time".to_string(),
+            timeout_secs.to_string(),
+            "-X".to_string(),
+            "POST".to_string(),
+            url.clone(),
+            "-H".to_string(),
+            "Content-Type: application/json".to_string(),
+            "-H".to_string(),
+            auth.clone(),
+        ];
+        // OpenCode's gateway requires a session id for routing (HTTP 400 otherwise). Use a
+        // stable per-key session so related requests stick together.
+        if let Some(sess) = session_header_for(&url, &self.api_key) {
+            args.push("-H".to_string());
+            args.push(sess);
+        }
+        args.push("--data-binary".to_string());
+        args.push("@-".to_string());
         let mut child = Command::new("curl")
-            .args([
-                "-sS",
-                "--max-time",
-                &timeout_secs.to_string(),
-                "-X",
-                "POST",
-                &url,
-                "-H",
-                "Content-Type: application/json",
-                "-H",
-                &auth,
-                "--data-binary",
-                "@-",
-            ])
+            .args(&args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -235,15 +255,43 @@ impl Settings {
         {
             return Err(format!("endpoint error: {}", truncate(msg, 240)));
         }
-        let content = j
-            .get("choices")
-            .and_then(|c| c.idx(0))
+        let choice = j.get("choices").and_then(|c| c.idx(0));
+        let content = choice
             .and_then(|c| c.get("message"))
             .and_then(|m| m.str("content"))
-            .ok_or_else(|| {
-                format!("no message content in response: {}", truncate(&stdout, 200))
-            })?;
+            .unwrap_or("");
+        if content.trim().is_empty() {
+            let finish = choice.and_then(|c| c.str("finish_reason")).unwrap_or("?");
+            if finish == "length" {
+                return Err("model returned no content (token budget was spent on reasoning; pick a non-reasoning model or one with a larger budget)".to_string());
+            }
+            return Err(format!(
+                "no message content (finish {}): {}",
+                finish,
+                truncate(&stdout, 200)
+            ));
+        }
         Ok(content.to_string())
+    }
+}
+
+/// Extra provider headers. OpenCode (`opencode.ai`) rejects requests without
+/// `x-opencode-session`; the value is a stable, opaque hash prefix of the API key so the
+/// key itself is never sent there and consecutive calls share a session.
+fn session_header_for(url: &str, api_key: &str) -> Option<String> {
+    let host_part = url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://");
+    let host = host_part.split('/').next().unwrap_or("");
+    if host == "opencode.ai" || host.ends_with(".opencode.ai") {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in api_key.trim().as_bytes() {
+            h ^= *b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        Some(format!("x-opencode-session: ses_{:016x}", h))
+    } else {
+        None
     }
 }
 
@@ -336,7 +384,7 @@ pub fn merge_settings(
         s.api_key.clear();
     }
     if let Some(m) = model {
-        s.model = m.trim().to_string();
+        s.model = normalize_model(&s.endpoint, &m);
     }
     if let Some(e) = enabled {
         s.enabled = e;
@@ -369,11 +417,12 @@ pub fn test_call(s: &Settings) -> Result<(String, u128), String> {
     }
     let mut probe = s.clone();
     probe.enabled = true;
+    // Reasoning models need headroom before they emit any visible content.
     let reply = probe.complete(
         "You are a connectivity probe. Reply with the single word OK.",
         "Reply OK.",
-        8,
-        25,
+        15000,
+        60,
     )?;
     let ms = t0.elapsed().as_millis();
     Ok((clean(&reply, 80), ms))
@@ -483,6 +532,29 @@ mod tests {
             None,
         );
         assert_eq!(typed.api_key, "sk-new");
+    }
+
+    #[test]
+    fn opencode_requests_get_a_session_header() {
+        let url = "https://opencode.ai/zen/go/v1/chat/completions";
+        let h = session_header_for(url, "sk-test-key").expect("session header");
+        assert!(h.starts_with("x-opencode-session: ses_"));
+        assert!(!h.contains("sk-test-key"));
+        assert_eq!(h, session_header_for(url, "sk-test-key").unwrap());
+        assert_ne!(h, session_header_for(url, "sk-other-key").unwrap());
+        assert!(session_header_for("https://api.openai.com/v1/chat/completions", "sk-x").is_none());
+    }
+
+    #[test]
+    fn opencode_model_prefix_is_stripped() {
+        assert_eq!(
+            normalize_model("https://opencode.ai/zen/go/v1", "opencode-go/hy4-flash"),
+            "hy4-flash"
+        );
+        assert_eq!(
+            normalize_model("https://api.openai.com/v1", "opencode-go/x"),
+            "opencode-go/x"
+        );
     }
 
     #[test]

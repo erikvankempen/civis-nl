@@ -96,6 +96,54 @@ pub struct BillRecord {
 }
 
 #[derive(Clone, Debug)]
+pub struct LlmMeta {
+    pub region: Option<usize>,
+    pub dir: i32,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewsEffect {
+    pub day: u32,
+    pub date: String,
+    pub headline: String,
+    pub source: &'static str,
+    pub topic: String,
+    pub direction: &'static str,
+    pub region: String,
+    pub tone: f32,
+    pub approval: f32,
+    pub trust_gov: f32,
+    pub trust_press: f32,
+    pub anger: f32,
+    pub unrest: f32,
+    pub turnout: f32,
+    pub press_freedom: f32,
+    pub democracy: f32,
+    pub subscribers: f32,
+    pub confidence: f32,
+    pub growth: f32,
+    pub unemployment: f32,
+    pub movers: Vec<(String, f32)>,
+}
+
+#[derive(Clone, Copy)]
+struct KpiSnap {
+    approval: f32,
+    trust_gov: f32,
+    trust_press: f32,
+    anger: f32,
+    unrest: f32,
+    turnout: f32,
+    press_freedom: f32,
+    democracy: f32,
+    subscribers: f32,
+    confidence: f32,
+    growth: f32,
+    unemployment: f32,
+    support: [f32; NPARTIES],
+}
+
+#[derive(Clone, Debug)]
 pub struct GenThread {
     pub directive_id: u32,
     pub topic: usize,
@@ -183,8 +231,10 @@ pub struct Simulation {
     pub llm_last_error: String,
     pub llm_generated: u32,
     pub llm_last_day: Option<u32>,
-    /// LLM stories waiting to be published (story, born_day); kept until printed or stale.
-    pub llm_queue: Vec<(Story, u32)>,
+    /// LLM stories waiting to be published (story, born_day, meta); kept until printed or stale.
+    pub llm_queue: Vec<(Story, u32, LlmMeta)>,
+    /// Measured day-over-day KPI changes for printed headlines (latest 60).
+    pub news_effects: Vec<NewsEffect>,
 }
 
 /// Seed-time values (Nov 2026 / Q3 2026 panel) for the 13 EconomyNet features:
@@ -374,6 +424,7 @@ impl Simulation {
             llm_generated: 0,
             llm_last_day: None,
             llm_queue: Vec::new(),
+            news_effects: Vec::new(),
         };
         // Seed scenario (civis-nl): default to data/nl/scenario/seed_2026-12-25.json when present.
         let seed_path = scenario_path.or_else(|| {
@@ -1019,7 +1070,7 @@ impl Simulation {
             })
             .collect();
         let state = format!(
-            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{},\"chamber\":{},\"senate\":{},\"bills\":[{}],\"directives_active\":{},\"llm\":{}}}",
+            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{},\"chamber\":{},\"senate\":{},\"bills\":[{}],\"directives_active\":{},\"llm\":{},\"news_effects\":[{}]}}",
             self.day,
             crate::world::date_label(self.day.saturating_sub(1)),
             self.day,
@@ -1052,7 +1103,8 @@ impl Simulation {
             senate_json,
             bills_json.join(","),
             self.directives.len(),
-            self.llm_status_json()
+            self.llm_status_json(),
+            self.news_effects_json()
         );
         fs::write(web_dir.join("state.json"), state)?;
         if let Some(ed) = &self.latest_edition {
@@ -1491,9 +1543,9 @@ impl Simulation {
         let llm_now: Vec<Story> = self
             .llm_queue
             .iter()
-            .filter(|(_, born)| day.saturating_sub(*born) <= 6)
+            .filter(|(_, born, _)| day.saturating_sub(*born) <= 6)
             .take(4)
-            .map(|(st, _)| st.clone())
+            .map(|(st, _, _)| st.clone())
             .collect();
         for story in llm_now {
             let app = appetite[story.topic.min(15)];
@@ -1967,6 +2019,7 @@ impl Simulation {
 
     pub(crate) fn tick(&mut self) -> io::Result<()> {
         let day = self.day;
+        let kpi_before = self.kpi_snapshot();
         self.apply_directives(day);
         let campaign = day >= self.campaign_start && day < self.next_election_day;
         for c in self.coverage.iter_mut() {
@@ -2012,10 +2065,10 @@ impl Simulation {
         }
         // LLM-written stories get a guaranteed slot (second story, or the lead when the
         // page is otherwise empty) so the narrator actually reaches the printed paper.
-        if let Some((st, _)) = self
+        if let Some((st, _, _)) = self
             .llm_queue
             .iter()
-            .find(|(_, born)| day.saturating_sub(*born) <= 6)
+            .find(|(_, born, _)| day.saturating_sub(*born) <= 6)
             .cloned()
         {
             if !chosen.iter().any(|c| c.headline == st.headline) {
@@ -2060,9 +2113,6 @@ impl Simulation {
             self.cfg.no_censor,
             &poll_line,
         );
-        let printed: Vec<String> = edition.stories.iter().map(|s| s.headline.clone()).collect();
-        self.llm_queue
-            .retain(|(st, born)| !printed.contains(&st.headline) && day.saturating_sub(*born) <= 6);
         let scandal_today = edition.stories.iter().any(|s| s.section == "Scandal");
         let censored_today = edition.censored;
         self.total_censored += edition.censored;
@@ -2412,6 +2462,8 @@ impl Simulation {
                     .join(" · ")
             ));
         }
+        let kpi_after = self.kpi_snapshot();
+        self.record_story_effects(day, &edition, kpi_before, kpi_after);
         self.latest_edition = Some(edition);
         self.llm_tick(day);
         self.day += 1;
@@ -2423,11 +2475,13 @@ impl Simulation {
     fn llm_status_json(&self) -> String {
         let base = self.llm.public_json();
         let extra = format!(
-            ",\"last_error\":\"{}\",\"generated\":{},\"pending\":{},\"last_day\":{}",
+            ",\"last_error\":\"{}\",\"generated\":{},\"pending\":{},\"last_day\":{},\"queue\":{},\"queued\":\"{}\"",
             llm::clean(&self.llm_last_error, 200),
             self.llm_generated,
             if self.llm_inflight.is_some() { 1 } else { 0 },
-            self.llm_last_day.map(|d| d.to_string()).unwrap_or_else(|| "null".to_string())
+            self.llm_last_day.map(|d| d.to_string()).unwrap_or_else(|| "null".to_string()),
+            self.llm_queue.len(),
+            llm::clean(self.llm_queue.first().map(|(s, _, _)| s.headline.as_str()).unwrap_or(""), 100)
         );
         format!("{}{}}}", base.trim_end_matches('}'), extra)
     }
@@ -2538,18 +2592,178 @@ impl Simulation {
     }
 
     fn llm_news_prompt(&self, day: u32) -> (String, String) {
-        let system = "Je bent de chef nieuwsredactie van De Civis Gazette, een Nederlandse kwaliteitskrant die de politieke werkelijkheid van een gesimuleerd Nederland (Civis-NL) verslaat. Schrijf uitsluitend in vloeiend Nederlands, in de stijl van een serieuze landelijke krant. Je krijgt de toestand van vandaag: regering, peilingen, economie, sentiment en actieve ontwikkelingen. Baseer elk bericht daarop en verzin geen cijfers of uitslagen die er niet staan. Gebruik de echte namen van partijleiders en de premier uit de toestand; verzin concrete burgers, woordvoerders en Kamerleden met nieuwe Nederlandse namen. Geen echte buitenlandse politici. Varieer onderwerp, invalshoek en toon: niet elk bericht is negatief; een enkele keer is er oprecht goed nieuws, een menselijk verhaal of een luchtige reportage. De teksten moeten nieuw zijn en niet lijken op de krant van gisteren. Geef ALLEEN geldige JSON terug: een array met precies het gevraagde aantal objecten, elk met de sleutels \"topic\" (getal), \"tone\" (getal -0.8 tot 0.6), \"headline\" (korte krantenkop zonder aanhalingstekens) en \"body\" (twee tot drie alinea's, gescheiden door \\n\\n, 60-140 woorden per alinea).";
+        let system = "Je bent de chef nieuwsredactie van De Civis Gazette, een Nederlandse kwaliteitskrant die de politieke werkelijkheid van een gesimuleerd Nederland (Civis-NL) verslaat. Schrijf uitsluitend in vloeiend Nederlands, in de stijl van een serieuze landelijke krant. Je krijgt de toestand van vandaag: regering, peilingen, economie, sentiment en actieve ontwikkelingen. Baseer elk bericht daarop en verzin geen cijfers of uitslagen die er niet staan. Gebruik de echte namen van partijleiders en de premier uit de toestand; verzin concrete burgers, woordvoerders en Kamerleden met nieuwe Nederlandse namen. Geen echte buitenlandse politici. Varieer onderwerp, invalshoek en toon: niet elk bericht is negatief; een enkele keer is er oprecht goed nieuws, een menselijk verhaal of een luchtige reportage. De teksten moeten nieuw zijn en niet lijken op de krant van gisteren. Geef ALLEEN geldige JSON terug: een array met precies het gevraagde aantal objecten, elk met de sleutels \"topic\" (getal), \"tone\" (getal -0.8 tot 0.6), \"direction\" (+1 = verslechtert, -1 = verbetert, 0 = gemengd), \"region\" (provincie-index 0-11 of -1 voor landelijk), \"headline\" (korte krantenkop zonder aanhalingstekens) en \"body\" (twee tot drie alinea's, gescheiden door \\n\\n, 60-140 woorden per alinea).";
         let mut u = String::new();
         u.push_str(&format!(
             "Toestand:\n{}\n",
             self.llm_context_block(day)
         ));
-        u.push_str("Onderwerpen (index: naam): 0 belastingen, 1 uitkeringen en sociale zekerheid, 2 zorg, 3 onderwijs, 4 pensioenen, 5 wonen, 6 migratie en asiel, 7 integratie, 8 klimaat en energie, 9 landbouw en platteland, 10 defensie en buitenland, 11 veiligheid en criminaliteit, 12 burgerlijke vrijheden, 13 bestuur en regio, 14 digitalisering en data, 15 infrastructuur.\n");
+        u.push_str("Onderwerpen (index: naam): 0 belastingen, 1 uitkeringen en sociale zekerheid, 2 zorg, 3 onderwijs, 4 pensioenen, 5 wonen, 6 migratie en asiel, 7 integratie, 8 klimaat en energie, 9 landbouw en platteland, 10 defensie en buitenland, 11 veiligheid en criminaliteit, 12 burgerlijke vrijheden, 13 bestuur en regio, 14 digitalisering en data, 15 infrastructuur.\nProvincies (index: naam): 0 Groningen, 1 Friesland, 2 Drenthe, 3 Flevoland, 4 Overijssel, 5 Gelderland, 6 Utrecht, 7 Noord-Holland, 8 Zuid-Holland, 9 Zeeland, 10 Noord-Brabant, 11 Limburg.\n");
         u.push_str(&format!(
             "Schrijf {} nieuwe berichten voor de krant van morgen. Wissel onderwerpen af, ook als er actieve ontwikkelingen zijn; geef die wel ruim aandacht. Variatie-nonce: {}. Lever alleen de JSON-array.\n",
             self.llm.stories, llm::nonce()
         ));
         (system.to_string(), u)
+    }
+
+    fn kpi_snapshot(&self) -> KpiSnap {
+        let wsum: f32 = self.citizens.iter().map(|c| c.weight).sum::<f32>().max(1e-6);
+        let mean = |f: &dyn Fn(&crate::people::Citizen) -> f32| -> f32 {
+            self.citizens.iter().map(|c| f(c) * c.weight).sum::<f32>() / wsum
+        };
+        let mut support = [0.0f32; NPARTIES];
+        for p in &self.parties {
+            support[p.id] = p.poll;
+        }
+        KpiSnap {
+            approval: self.current_approval(),
+            trust_gov: mean(&|c| c.trust_gov),
+            trust_press: mean(&|c| c.trust_press),
+            anger: mean(&|c| c.anger),
+            unrest: self.unrest,
+            turnout: mean(&|c| c.turnout),
+            press_freedom: self.press_freedom,
+            democracy: self.democracy,
+            subscribers: self.press.subscribers,
+            confidence: self.economy.confidence,
+            growth: self.economy.growth,
+            unemployment: self.economy.unemployment,
+            support,
+        }
+    }
+
+    fn record_story_effects(&mut self, day: u32, edition: &Edition, before: KpiSnap, after: KpiSnap) {
+        let date = date_label(day);
+        for st in &edition.stories {
+            if st.section == "Notice" {
+                continue;
+            }
+            let topic = st.topic.min(15);
+            let mut source = "Newsroom";
+            let mut region: Option<usize> = None;
+            let mut dir: i32 = if st.tone_gov < -0.2 {
+                1
+            } else if st.tone_gov > 0.2 {
+                -1
+            } else {
+                0
+            };
+            if let Some((_, _, meta)) = self
+                .llm_queue
+                .iter()
+                .find(|(s2, _, _)| s2.headline == st.headline)
+            {
+                source = "LLM";
+                region = meta.region;
+                dir = meta.dir;
+            } else if let Some(d) = self
+                .directives
+                .iter()
+                .find(|d| d.kind == Kind::Pressure && d.topic == topic)
+            {
+                source = "Directive";
+                dir = d.dir;
+                if d.regions.len() == 1 {
+                    region = Some(d.regions[0]);
+                }
+            }
+            if region.is_none() && source != "LLM" {
+                if let Some(r) = REGIONS.iter().position(|name| {
+                    let low_h = st.headline.to_lowercase();
+                    low_h.contains(&name.to_lowercase())
+                }) {
+                    region = Some(r);
+                }
+            }
+            let direction = match dir {
+                1 => "Worsens",
+                -1 => "Eases",
+                _ => "Mixed",
+            };
+            let region_label = region
+                .and_then(|r| REGIONS.get(r))
+                .map(|r| r.to_string())
+                .unwrap_or_else(|| "National".to_string());
+            let mut movers: Vec<(String, f32)> = self
+                .parties
+                .iter()
+                .map(|p| (p.abbr.to_string(), (after.support[p.id] - before.support[p.id]) * 100.0))
+                .filter(|(_, d)| d.abs() > 0.005)
+                .collect();
+            movers.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+            movers.truncate(3);
+            self.news_effects.push(NewsEffect {
+                day,
+                date: date.clone(),
+                headline: st.headline.clone(),
+                source,
+                topic: ISSUES[topic].to_string(),
+                direction,
+                region: region_label,
+                tone: st.tone_gov,
+                approval: after.approval - before.approval,
+                trust_gov: (after.trust_gov - before.trust_gov) * 100.0,
+                trust_press: (after.trust_press - before.trust_press) * 100.0,
+                anger: (after.anger - before.anger) * 100.0,
+                unrest: (after.unrest - before.unrest) * 100.0,
+                turnout: (after.turnout - before.turnout) * 100.0,
+                press_freedom: after.press_freedom - before.press_freedom,
+                democracy: after.democracy - before.democracy,
+                subscribers: after.subscribers - before.subscribers,
+                confidence: (after.confidence - before.confidence) * 100.0,
+                growth: (after.growth - before.growth) * 100.0,
+                unemployment: (after.unemployment - before.unemployment) * 100.0,
+                movers,
+            });
+        }
+        if self.news_effects.len() > 100 {
+            let drop = self.news_effects.len() - 100;
+            self.news_effects.drain(..drop);
+        }
+        // LLM queue cleanup happens after effects are annotated (source lookup needs it).
+        let printed: Vec<String> = edition.stories.iter().map(|s| s.headline.clone()).collect();
+        self.llm_queue
+            .retain(|(st, born, _)| !printed.contains(&st.headline) && day.saturating_sub(*born) <= 6);
+    }
+
+    fn news_effects_json(&self) -> String {
+        let esc = |s: &str| s.replace('\\', "/").replace('"', "'");
+        self.news_effects
+            .iter()
+            .map(|e| {
+                let movers = e
+                    .movers
+                    .iter()
+                    .map(|(p, d)| format!("{{\"party\":\"{}\",\"delta_pp\":{:.2}}}", p, d))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                format!(
+                    "{{\"day\":{},\"date\":\"{}\",\"headline\":\"{}\",\"source\":\"{}\",\"topic\":\"{}\",\"direction\":\"{}\",\"region\":\"{}\",\"tone\":{:.2},\"kpi\":{{\"approval_pp\":{:.2},\"trust_gov_pp\":{:.2},\"trust_press_pp\":{:.2},\"anger_pp\":{:.2},\"unrest_pp\":{:.2},\"turnout_pp\":{:.2},\"press_freedom\":{:.2},\"democracy\":{:.2},\"subscribers\":{:.0},\"confidence_pp\":{:.2},\"growth_pp\":{:.2},\"unemployment_pp\":{:.2}}},\"movers\":[{}]}}",
+                    e.day,
+                    e.date,
+                    esc(&e.headline),
+                    e.source,
+                    esc(&e.topic),
+                    e.direction,
+                    e.region,
+                    e.tone,
+                    e.approval,
+                    e.trust_gov,
+                    e.trust_press,
+                    e.anger,
+                    e.unrest,
+                    e.turnout,
+                    e.press_freedom,
+                    e.democracy,
+                    e.subscribers,
+                    e.confidence,
+                    e.growth,
+                    e.unemployment,
+                    movers
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",")
     }
 
     fn llm_tick(&mut self, day: u32) {
@@ -2599,7 +2813,7 @@ impl Simulation {
         let settings = self.llm.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let res = settings.complete(&system, &user, 1200, 45);
+            let res = settings.complete(&system, &user, 15000, 300);
             let _ = tx.send(res);
         });
         self.llm_inflight = Some(rx);
@@ -2639,6 +2853,32 @@ impl Simulation {
             seen.push(hl_key);
             let tone = it.num("tone").unwrap_or(0.0) as f32;
             let tone = if tone.is_finite() { tone.clamp(-0.8, 0.6) } else { 0.0 };
+            let region = it
+                .num("region")
+                .map(|r| r.round() as i64)
+                .filter(|r| *r >= 0 && (*r as usize) < NREGIONS)
+                .map(|r| r as usize)
+                .or_else(|| {
+                    let low = format!("{} {}", headline, body).to_lowercase();
+                    REGIONS.iter().position(|name| low.contains(&name.to_lowercase()))
+                });
+            let dir_raw = it.num("direction").unwrap_or(0.0) as i32;
+            let dir = if dir_raw > 0 {
+                1
+            } else if dir_raw < 0 {
+                -1
+            } else if tone < -0.2 {
+                1
+            } else if tone > 0.2 {
+                -1
+            } else {
+                0
+            };
+            self.events_log.push(format!(
+                "{{\"day\":{},\"event\":\"llm_story\",\"headline\":\"{}\"}}",
+                day,
+                llm::clean(&headline, 140)
+            ));
             self.llm_queue.push((
                 Story {
                     topic,
@@ -2652,6 +2892,7 @@ impl Simulation {
                     sensitive: matches!(topic, 6 | 7 | 12) && tone < -0.35,
                 },
                 day,
+                LlmMeta { region, dir },
             ));
             added += 1;
         }
@@ -2686,7 +2927,7 @@ impl Simulation {
         }
         u.push_str(&format!("{}", self.llm_context_block(day)));
         u.push_str(&format!("Variatie-nonce: {}.", llm::nonce()));
-        match self.llm.complete(&system, &u, 120, 15) {
+        match self.llm.complete(&system, &u, 15000, 120) {
             Ok(text) => {
                 let raw = llm::extract_json(&text)
                     .and_then(|j| j.str("title").map(|s| s.to_string()))
