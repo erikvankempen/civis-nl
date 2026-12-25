@@ -94,7 +94,10 @@ pub fn update_support(parties: &mut [Party], shares: &[f32; NPARTIES]) {
         p.support = (*s / total).max(0.0);
         p.poll = p.support;
         p.members = (p.members * 0.995 + p.support * 12_000.0 * 0.005).max(120.0);
-        p.funds += 0.0006 * p.members - 20.0;
+        // Party finances: members and support drive a target war chest; spending pulls
+        // it down but it does not drain to negative infinity (the old flow rule did).
+        let target_funds = 250_000.0 * p.support + 40_000.0;
+        p.funds = (p.funds + 0.004 * (target_funds - p.funds)).max(0.0);
     }
 }
 

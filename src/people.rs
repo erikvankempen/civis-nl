@@ -5,6 +5,22 @@ use crate::press::Story;
 use crate::rng::Rng;
 use crate::world::{NISSUES, NPARTIES, NREGIONS, REGIONS, REGION_POP};
 
+/// Relative economic mood per province (national average = 0). Order = REGIONS.
+const REGION_ECON_BIAS: [f32; NREGIONS] = [
+    -0.04, // Groningen (gasquake legacy, lower income)
+    -0.03, // Friesland
+    -0.02, // Drenthe
+     0.02, // Flevoland
+    -0.005, // Overijssel
+     0.015, // Gelderland
+     0.05, // Utrecht
+     0.05, // Noord-Holland
+     0.025, // Zuid-Holland
+    -0.03, // Zeeland
+     0.025, // Noord-Brabant
+    -0.02, // Limburg
+];
+
 #[derive(Clone)]
 pub struct Citizen {
     pub id: u32,
@@ -77,10 +93,12 @@ impl Citizen {
         // Government evaluation moves with the tone of the story.
         self.trust_gov = (self.trust_gov + 0.005 * s.tone_gov * attention).clamp(0.0, 1.0);
         if s.tone_gov < -0.3 {
-            self.anger = (self.anger + 0.010 * attention).clamp(0.0, 1.0);
+            self.anger = (self.anger + 0.005 * attention).clamp(0.0, 1.0);
         }
         if s.tone_gov > 0.3 {
             self.hope = (self.hope + 0.008 * attention).clamp(0.0, 1.0);
+            // Good news cools anger as well as lifting hope.
+            self.anger = (self.anger - 0.006 * attention).clamp(0.0, 1.0);
         }
         if let Some(p) = s.target_party {
             if p < NPARTIES {
@@ -103,7 +121,8 @@ impl Citizen {
 }
 
 pub fn generate_population(rng: &mut Rng, n: usize, parties: &[Party]) -> Vec<Citizen> {
-    let weight = 380_000.0 / n as f32;
+    // CBS 2026 population of the Netherlands (18,130,208) divided over the micro-citizens.
+    let weight = 18_130_208.0 / n as f32;
     let mut out = Vec::with_capacity(n);
     for id in 0..n {
         let region = rng.weighted(&REGION_POP) as u8;
@@ -424,7 +443,7 @@ pub fn citizen_day(
                 };
                 let interest = 0.35 + c.salience[s.topic % NISSUES];
                 let mood_pull = if s.tone_gov < -0.3 {
-                    0.10 + 0.20 * c.anger + 0.15 * c.neuroticism
+                    0.10 + 0.12 * c.anger + 0.10 * c.neuroticism
                 } else if s.tone_gov > 0.2 {
                     0.15 + 0.3 * c.hope
                 } else {
@@ -466,11 +485,11 @@ pub fn citizen_day(
                     // and mood. The editor model is trained on this signal.
                     let s = &pool[idx];
                     let tone_fit = if s.tone_gov < -0.3 {
-                        0.85 + 0.45 * c.anger
+                        0.85 + 0.30 * c.anger
                     } else if s.tone_gov > 0.2 {
                         0.85 + 0.35 * c.hope
                     } else {
-                        0.72
+                        0.80
                     };
                     let fit = (0.35 + c.salience[s.topic % NISSUES])
                         * tone_fit
@@ -495,11 +514,18 @@ pub fn citizen_day(
             .clamp(0.30, 0.70);
         c.trust_press = (c.trust_press + 0.015 * (press_base - c.trust_press)).clamp(0.05, 0.98);
         // Censorship awareness fades slowly unless renewed by a fresh blank window.
-        c.censorship_awareness = (c.censorship_awareness * 0.9975).clamp(0.0, 1.0);
-        c.econ_perception = (c.econ_perception + 0.02 * (economy_approval - c.econ_perception))
+        c.censorship_awareness = (c.censorship_awareness * 0.994).clamp(0.0, 1.0);
+        // Regional economies differ around the national mood (Randstad and Brainport above
+        // average, peripheral provinces below it).
+        let regional_econ =
+            (economy_approval + REGION_ECON_BIAS[(c.region as usize) % NREGIONS]).clamp(0.0, 1.0);
+        c.econ_perception = (c.econ_perception + 0.02 * (regional_econ - c.econ_perception))
             .clamp(0.0, 1.0);
+        // Turnout is not fixed: distrust depresses it, anger and a close race lift it.
+        let turnout_target = (0.69 + 0.18 * c.trust_gov + 0.06 * c.anger).clamp(0.55, 0.90);
+        c.turnout = (c.turnout + 0.004 * (turnout_target - c.turnout)).clamp(0.40, 0.96);
         c.satisfaction = (c.satisfaction + 0.004 * lived).clamp(0.0, 1.0);
-        c.anger = (c.anger * 0.985 + 0.002).clamp(0.0, 1.0);
+        c.anger = (c.anger * 0.970 + 0.003).clamp(0.0, 1.0);
         c.hope = (c.hope * 0.99 + 0.005).clamp(0.0, 1.0);
         c.fear = (c.fear * 0.99 + 0.002).clamp(0.0, 1.0);
         if c.anger > 0.55 && rng.chance(0.01) {

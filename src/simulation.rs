@@ -498,7 +498,7 @@ impl Simulation {
     pub fn start(&mut self) -> io::Result<()> {
         self.write_profiles()?;
         self.journal.push_str(&format!(
-            "# Civis — journal\n\nRun seed {} · scenario default-2027\n\n",
+            "# Civis-NL — journal\n\nRun seed {} · Netherlands scenario 2026-12-25\n\n",
             self.cfg.seed
         ));
         Ok(())
@@ -796,11 +796,12 @@ impl Simulation {
 
     fn write_profiles(&self) -> io::Result<()> {
         let mut s = String::new();
-        s.push_str("# Civis — country and party profiles\n\n");
+        s.push_str("# Civis-NL — country and party profiles\n\n");
         s.push_str(&format!(
             "**The Netherlands.** 18.1 million people, twelve provinces: {}. Capital: Den Haag. \
-             A parliamentary democracy with a 150-seat Chamber, a 75-seat Senate elected by \
-             regional councils, a 12-person cabinet, and King Alderic II.\n\n",
+             A parliamentary democracy with a 150-seat Tweede Kamer (directly elected), a \
+             75-seat Eerste Kamer elected by the twelve Provinciale Staten, and a 12-person \
+             cabinet under King Willem-Alexander.\n\n",
             REGIONS.join(", ")
         ));
         s.push_str(&format!("**Newspaper.** De Civis Gazette, {} initial subscribers.\n\n", self.press.subscribers as u32));
@@ -818,7 +819,7 @@ impl Simulation {
         }
         s.push_str("\n## Regions\n\n");
         for (r, name) in REGIONS.iter().enumerate() {
-            s.push_str(&format!("- **{}** — Regional Council seats: {:?}\n", name, self.regional_councils[r]));
+            s.push_str(&format!("- **{}** — Provinciale Staten seats: {:?}\n", name, self.regional_councils[r]));
         }
         s.push_str("\n## Policy status quo (0–100 per issue)\n\n");
         for (j, name) in ISSUES.iter().enumerate() {
@@ -842,7 +843,7 @@ impl Simulation {
             self.editor_learning.join("\n"),
         )?;
         let mut a = String::new();
-        a.push_str("# The State of Civis — almanac\n\n");
+        a.push_str("# The State of the Netherlands — almanac\n\n");
         a.push_str(&format!(
             "Run seed {} after {} days ({}).\n\n",
             self.cfg.seed,
@@ -2136,9 +2137,15 @@ impl Simulation {
             }
         }
         if censored_today > 0 {
-            self.press_freedom = (self.press_freedom - 0.08).clamp(0.0, 100.0);
-            self.democracy = (self.democracy - 0.01).clamp(0.0, 100.0);
+            self.press_freedom = (self.press_freedom - 0.10).clamp(0.0, 100.0);
+            self.democracy = (self.democracy - 0.015).clamp(0.0, 100.0);
+        } else {
+            // A free press recovers when the government stops interfering; institutions
+            // do not slide forever on their own.
+            self.press_freedom = (self.press_freedom + 0.0015 * (84.0 - self.press_freedom))
+                .clamp(0.0, 100.0);
         }
+        self.democracy = (self.democracy + 0.0006 * (82.0 - self.democracy)).clamp(0.0, 100.0);
         if scandal_today {
             if let Some(g) = self.govt.as_mut() {
                 g.approval = (g.approval - 1.5).clamp(0.0, 100.0);
@@ -2176,11 +2183,14 @@ impl Simulation {
                 sensitive: false,
             });
         }
-        // 5. Press business and unrest.
+        // 5. Press business and unrest. Circulation moves toward a trust-linked target
+        // (60k subscribers at seed; trust 0.45 keeps ~54k, trust 0.7 grows toward ~67k);
+        // censorship costs readers on the day. No hard cliff at 8k.
+        let sub_target = 60_000.0 * (0.55 + 0.75 * self.press.trust)
+            - 500.0 * censored_today as f32;
         self.press.subscribers = (self.press.subscribers
-            + 0.02 * self.press.subscribers * (self.press.trust - 0.5)
-            - 0.2 * (censored_today as f32))
-            .max(8_000.0);
+            + 0.002 * (sub_target - self.press.subscribers))
+            .clamp(30_000.0, 120_000.0);
         self.unrest = (self.unrest * 0.98
             + 0.02 * (anger * 0.6 + (1.0 - self.current_approval() / 100.0) * 0.4))
             .clamp(0.0, 1.0);
@@ -2477,5 +2487,41 @@ mod tests {
         assert!(min > 0.15, "press trust fell to {min}");
         assert!(last > 0.25, "press trust collapsed to {last}");
         assert!(last < 0.85, "press trust implausibly high: {last}");
+    }
+
+    #[test]
+    fn long_run_metrics_do_not_ratchet() {
+        let mut cfg = test_cfg(31, 1000, 400);
+        cfg.out_dir = std::env::temp_dir().join("civis-test-ratchet");
+        let _ = fs::remove_dir_all(&cfg.out_dir);
+        let mut sim = Simulation::new(cfg).unwrap();
+        sim.run().unwrap();
+        // No one-way ratchets: emotions, press, treasury and courts settle in bands.
+        assert!(sim.unrest < 0.6, "unrest {}", sim.unrest);
+        assert!(sim.press_freedom > 60.0, "press freedom {}", sim.press_freedom);
+        assert!(sim.democracy > 70.0, "democracy {}", sim.democracy);
+        assert!(sim.economy.debt < 0.85, "debt {}", sim.economy.debt);
+        assert!(sim.press.subscribers > 30_000.0, "subscribers {}", sim.press.subscribers);
+        let last: Vec<f32> = sim
+            .opinion_log
+            .last()
+            .unwrap()
+            .split("\"anger\":")
+            .nth(1)
+            .and_then(|v| v.split([',', '}']).next())
+            .and_then(|v| v.parse().ok())
+            .into_iter()
+            .collect();
+        assert!(last.first().copied().unwrap_or(0.0) < 0.5, "anger {:?}", last);
+        let tp: f32 = sim
+            .opinion_log
+            .last()
+            .unwrap()
+            .split("\"trust_press\":")
+            .nth(1)
+            .and_then(|v| v.split([',', '}']).next())
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0.0);
+        assert!(tp > 0.3 && tp < 0.8, "trust press {}", tp);
     }
 }

@@ -173,14 +173,11 @@ impl Press {
                      Tonight in parliament: the order paper; in the courts: a sentencing.\n\n");
 
         self.editions += 1;
-        // Business: readers stay for relevance; trust depends on what they read.
-        self.subscribers = (self.subscribers
-            + 24.0 * (self.trust - 0.5)
-            - 0.02 * self.sensationalism * self.subscribers * 0.01
-            + rng.gauss() * 15.0)
-            .max(5_000.0);
-        self.trust = (self.trust + 0.001 * (0.55 - self.trust) - 0.01 * self.sensationalism
-            + rng.gauss() * 0.002)
+        // Trust in the paper itself reverts toward a healthy baseline; sensationalism
+        // costs a little, it is not a one-way ratchet. Circulation is handled at the
+        // population level in the simulation (target-based, no hard collapse).
+        self.trust = (self.trust + 0.002 * (0.62 - self.trust) - 0.0006 * self.sensationalism
+            + rng.gauss() * 0.0015)
             .clamp(0.0, 1.0);
 
         Edition {
@@ -338,7 +335,7 @@ pub fn scandal_story(rng: &mut Rng, party_idx: usize, party_name: &str, minister
 
 pub fn foreign_story(rng: &mut Rng) -> Story {
     let items = [
-        ("Union warns Civis over budget deficit", 1usize, "The Union's finance ministers said the deficit path was under review, stopping short of a formal procedure."),
+        ("Brussels warns The Hague over budget deficit", 1usize, "EU finance ministers said the Dutch deficit path was under review, stopping short of a formal procedure."),
         ("Border talks resume after a month of tension", 6usize, "Negotiators met across the frontier as humanitarian agencies warned of growing pressure."),
         ("Energy prices jump after foreign supply outage", 8usize, "Benchmark prices rose sharply, feeding into pump and heating bills before the winter."),
         ("International press-freedom index reports global slide", 12usize, "The annual report names legal pressure on newsrooms as the fastest-growing concern."),

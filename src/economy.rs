@@ -66,8 +66,11 @@ impl Economy {
             + 0.0006 * rng.gauss();
         self.unemployment = self.unemployment.clamp(0.025, 0.12);
 
-        self.debt += (self.growth - TREND_GROWTH) * 0.02 + 0.003 * spending - 0.002 * tax;
-        self.debt = self.debt.clamp(0.25, 1.25);
+        // Debt ratio dynamics: interest-growth differential plus the primary balance.
+        // (The old flow rule let debt ratchet to the 125% ceiling within a few years.)
+        let primary = (0.05 * spending - 0.04 * tax - 0.006) / 365.0;
+        let interest_growth = (0.025 - (self.growth + self.inflation)) * self.debt / 365.0;
+        self.debt = (self.debt + primary + interest_growth).clamp(0.20, 1.25);
 
         let target_conf = (0.45 + 5.0 * (self.growth - TREND_GROWTH)
             - 0.8 * (self.inflation - TARGET_INFLATION)

@@ -66,7 +66,7 @@ pub fn run_election(
     let mut prefs = vec![[0.0f64; 12]; NPARTIES];
     for c in citizens {
         electorate += c.weight;
-        let p_turn = (c.turnout * (0.9 + 0.15 * campaign_effect.iter().sum::<f32>().max(0.0)))
+        let p_turn = (c.turnout * (1.0 + 0.12 * campaign_effect.iter().sum::<f32>().max(0.0)))
             .clamp(0.2, 0.97);
         if !rng.chance(p_turn) {
             continue;
