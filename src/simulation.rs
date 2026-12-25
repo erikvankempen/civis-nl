@@ -361,8 +361,8 @@ impl Simulation {
         let state = format!(
             "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5}}},\"parties\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{}}}",
             self.day,
-            crate::world::date_label(self.day),
-            self.day + 1,
+            crate::world::date_label(self.day.saturating_sub(1)),
+            self.day,
             lead_json,
             headlines.join(","),
             gov_json,
