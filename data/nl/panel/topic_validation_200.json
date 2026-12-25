@@ -1,0 +1,1402 @@
+[
+ {
+  "id": 0,
+  "date": "2024-03-26",
+  "title": "'Braziliaanse oud-president Bolsonaro verbleef twee dagen in Hongaarse ambassade'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 1,
+  "date": "2018-03-07",
+  "title": "4 miljoen euro extra voor zorg voor terminale patiënten",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 2,
+  "date": "2017-04-28",
+  "title": "Tot maandag geen treinverkeer tussen Roosendaal en Bergen op Zoom",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 3,
+  "date": "2020-01-27",
+  "title": "Coronavirus legt sport in China plat, maar Champions League gaat door",
+  "predicted_topic": 2,
+  "label_topic": -1
+ },
+ {
+  "id": 4,
+  "date": "2017-01-30",
+  "title": "Trump Daily 30 januari: alles over de immigratie- en vluchtelingenstop",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 5,
+  "date": "2021-12-16",
+  "title": "Veroordeelde in zaak-Siddeburen aangehouden in Marokko",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 6,
+  "date": "2024-11-29",
+  "title": "Psychiatrische kliniek voor asielzoekers alleen nog voor ernstigste gevallen",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 7,
+  "date": "2017-06-21",
+  "title": "Vliegtuig van Russische minister van Defensie krijgt bezoek van F-16",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 8,
+  "date": "2019-12-15",
+  "title": "Frankrijk levert junta-verdachte uit aan Argentinië",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 9,
+  "date": "2020-03-18",
+  "title": "De uitzending van 18 maart: Kamerdebat over beleid coronacrisis / Is een totale lockdown te handhaven? / Grootschalig onderzoek met tbc-vaccin",
+  "predicted_topic": 2,
+  "label_topic": -1
+ },
+ {
+  "id": 10,
+  "date": "2019-07-03",
+  "title": "Zweem van onduidelijkheid rond handelsembargo Huawei na draai Trump",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 11,
+  "date": "2017-09-12",
+  "title": "Formatiedag 181: ook de hypotheekrenteaftrek ligt op tafel",
+  "predicted_topic": 5,
+  "label_topic": 5
+ },
+ {
+  "id": 12,
+  "date": "2019-10-19",
+  "title": "Coalitie: verplichte integriteitstoets voor wethouders",
+  "predicted_topic": 13,
+  "label_topic": 13
+ },
+ {
+  "id": 13,
+  "date": "2024-02-21",
+  "title": "Straat van Israëlische ambassade in Den Haag weer open, beveiliging blijft wel",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 14,
+  "date": "2018-06-11",
+  "title": "Eerste procesdag Michael P.: heeft hij de moord op Anne Faber gepland?",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 15,
+  "date": "2024-03-22",
+  "title": "Politie pakt man uit Zwolle op voor bedreiging Marktplaats",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 16,
+  "date": "2019-10-25",
+  "title": "Omwonenden Schiphol eisen betere klachteninstantie na mogelijk datalek",
+  "predicted_topic": 14,
+  "label_topic": 14
+ },
+ {
+  "id": 17,
+  "date": "2024-08-08",
+  "title": "Huisarts in Breezand kan aan de slag na vrijgegeven dossiers Co-Med",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 18,
+  "date": "2021-04-25",
+  "title": "Groeiend aantal modebedrijven wil weg van 'race to bottom' in China",
+  "predicted_topic": 10,
+  "label_topic": -1
+ },
+ {
+  "id": 19,
+  "date": "2019-03-08",
+  "title": "Hoe deze golfsensoren onze dijken sterker (en goedkoper) maken",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 20,
+  "date": "2022-05-27",
+  "title": "Woede om vergassing verwarde man in politieauto Brazilië",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 21,
+  "date": "2017-03-08",
+  "title": "IS-groepering valt ziekenhuis Kabul binnen: meer dan 30 doden",
+  "predicted_topic": 11,
+  "label_topic": 10
+ },
+ {
+  "id": 22,
+  "date": "2020-07-08",
+  "title": "Grapperhaus voert druk op ict-bedrijven op: nu kinderporno verwijderen",
+  "predicted_topic": 14,
+  "label_topic": 14
+ },
+ {
+  "id": 23,
+  "date": "2017-05-26",
+  "title": "Leider Marokkaanse protestbeweging zoekt steun in Europa",
+  "predicted_topic": 12,
+  "label_topic": 10
+ },
+ {
+  "id": 24,
+  "date": "2022-07-30",
+  "title": "Waarom is nog een coronaprik nodig? Vragen over de nieuwe vaccinatieronde",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 25,
+  "date": "2019-01-19",
+  "title": "Marokkaanse politie druk met onderschepping Nederlandse xtc-pil",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 26,
+  "date": "2021-03-15",
+  "title": "Verdachten opnieuw opgepakt voor moord op Belgische zakenman",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 27,
+  "date": "2017-04-16",
+  "title": "Pakketten met drugs aangespoeld in Zeeland en Groningen",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 28,
+  "date": "2021-04-22",
+  "title": "Verdachte broers in zaak-Lotte blijven vastzitten",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 29,
+  "date": "2019-08-24",
+  "title": "Verdachten vast na dood man die meisje (4) in speeltuin zou hebben betast",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 30,
+  "date": "2019-07-22",
+  "title": "Techreus stopt 30.000 euro in onderwijsproject Groningse taal",
+  "predicted_topic": 3,
+  "label_topic": 3
+ },
+ {
+  "id": 31,
+  "date": "2017-01-30",
+  "title": "Noodplan voor dijkdoorbraak Dordrecht klaar: niet iedereen kan weg",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 32,
+  "date": "2019-12-18",
+  "title": "150 agenten doorzoeken cellen van gevangenis Arnhem",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 33,
+  "date": "2017-05-28",
+  "title": "Twintig demonstranten opgepakt voor rellen Al Hoceima",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 34,
+  "date": "2023-04-12",
+  "title": "Politie pakt betogers op bij bezoek Macron aan Universiteit van Amsterdam ",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 35,
+  "date": "2017-02-18",
+  "title": "Vice-president Pence staat pal voor NAVO en is streng voor Rusland",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 36,
+  "date": "2017-10-26",
+  "title": "Politie sms't: drugsdealers hebben uw nummer",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 37,
+  "date": "2017-11-15",
+  "title": "Zorgkosten in tien jaar tijd flink gestegen",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 38,
+  "date": "2018-06-11",
+  "title": "'Trump verscheurde documenten, wij moesten ze plakken'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 39,
+  "date": "2019-07-19",
+  "title": "Zorgen over veiligheid Congresleden na verbale aanvallen Trump",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 40,
+  "date": "2024-02-23",
+  "title": "Nederlanders met hoog inkomen zonder migratieachtergrond leven meest in eigen bubbel",
+  "predicted_topic": 6,
+  "label_topic": -1
+ },
+ {
+  "id": 41,
+  "date": "2021-12-09",
+  "title": "Er waait andere politieke wind in Israël, orthodoxe Joden vrezen religieuze hervormingen",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 42,
+  "date": "2018-01-31",
+  "title": "Schiphol-Nijmegen en Breda-Eindhoven worden ook 'spoorboekloos'",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 43,
+  "date": "2017-03-19",
+  "title": "Arrestatie na mishandeling via Twitter",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 44,
+  "date": "2024-06-12",
+  "title": "Geen verbod op onbetaalde stages: 'Welzijn studenten onderaan prioriteitenlijst'",
+  "predicted_topic": 3,
+  "label_topic": 3
+ },
+ {
+  "id": 45,
+  "date": "2024-02-16",
+  "title": "Boeren krijgen toch volledige subsidie als zij 'vergroenen'",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 46,
+  "date": "2017-03-14",
+  "title": "Nederlandse verdachte ontsnapt met wapen uit gevangenis in Suriname",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 47,
+  "date": "2024-06-25",
+  "title": "VN-voedselwaakhond: kans op hongersnood in Gaza hoog, situatie catastrofaal",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 48,
+  "date": "2021-01-18",
+  "title": "Gemeente Amsterdam en app Parkeerwekker voor de rechter ",
+  "predicted_topic": 11,
+  "label_topic": 13
+ },
+ {
+  "id": 49,
+  "date": "2018-04-26",
+  "title": "MIVD bezorgd over verkoop wapensystemen aan risicolanden",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 50,
+  "date": "2018-12-09",
+  "title": "China waarschuwt Canada na arrestatie Huawei-topvrouw",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 51,
+  "date": "2022-05-04",
+  "title": "Mogelijke gijzeling in Emmeloord, verdachte aangehouden",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 52,
+  "date": "2021-02-26",
+  "title": "Anti-Iraanse krachten opgelucht na Amerikaanse luchtaanval in Syrië",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 53,
+  "date": "2023-10-09",
+  "title": "UEFA stelt EK-kwalificatieduel Israël-Zwitserland uit door oorlog",
+  "predicted_topic": 10,
+  "label_topic": -1
+ },
+ {
+  "id": 54,
+  "date": "2023-12-16",
+  "title": "Vanavond op tv: Nederlands bedrijf handelt illegaal met Rusland • Israël doodt per ongeluk gijzelaars",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 55,
+  "date": "2021-04-29",
+  "title": "Paus stelt nieuwe regels op tegen corruptie en witwassen in het Vaticaan",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 56,
+  "date": "2019-10-24",
+  "title": "Dictator Franco wordt met precisie van een militaire operatie herbegraven",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 57,
+  "date": "2018-02-22",
+  "title": "Man gooit explosief naar ambassade VS in Montenegro",
+  "predicted_topic": 10,
+  "label_topic": 11
+ },
+ {
+  "id": 58,
+  "date": "2018-10-20",
+  "title": "Weer babylijkjes gevonden in uitvaartcentrum Detroit, politiechef verbijsterd",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 59,
+  "date": "2023-07-23",
+  "title": "Israëlische premier Netanyahu krijgt pacemaker, te midden van protesten",
+  "predicted_topic": 12,
+  "label_topic": 10
+ },
+ {
+  "id": 60,
+  "date": "2021-08-24",
+  "title": "Partijen willen opheldering over delen privégegevens door Kamer van Koophandel",
+  "predicted_topic": 14,
+  "label_topic": 14
+ },
+ {
+  "id": 61,
+  "date": "2017-05-08",
+  "title": "'Brussel niet alleen maar blij met winst pro-Europese Macron'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 62,
+  "date": "2017-07-25",
+  "title": "'Houd moordenaars voor altijd weg bij nabestaanden'",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 63,
+  "date": "2020-09-22",
+  "title": "Actie tegen illegale goederen: 179 arrestaties, waarvan 8 in Nederland",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 64,
+  "date": "2018-06-21",
+  "title": "Verdachte bekent doodschieten broer kroongetuige Nabil B.",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 65,
+  "date": "2023-08-03",
+  "title": "Medewerkster (23) zwaargewond na steekpartij in Hema-filiaal ",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 66,
+  "date": "2017-07-20",
+  "title": "Spullen Savannah niet gevonden in sloot, verdachte langer vast",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 67,
+  "date": "2021-01-27",
+  "title": "Vader en zoons verdacht van moord of doodslag op 14-jarige Lotte uit Almelo",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 68,
+  "date": "2022-03-04",
+  "title": "Oppositie wil snel actie kabinet tegen prijsverhogingen door oorlog Oekraïne",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 69,
+  "date": "2019-07-22",
+  "title": "Boeren wijken uit naar grondwater door aanhoudende droogte",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 70,
+  "date": "2023-06-20",
+  "title": "Rechter zet streep door gratis verwijdering van gasaansluiting",
+  "predicted_topic": 11,
+  "label_topic": 8
+ },
+ {
+  "id": 71,
+  "date": "2018-01-30",
+  "title": "Graf wil niet meer naar de Spelen: dit is een vies politiek spel",
+  "predicted_topic": 11,
+  "label_topic": -1
+ },
+ {
+  "id": 72,
+  "date": "2021-03-30",
+  "title": "Vier verdachten aangehouden voor dood inwoner Oud Ade",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 73,
+  "date": "2018-02-08",
+  "title": "Negen verdachten van DigiD-fraude voor de rechter",
+  "predicted_topic": 11,
+  "label_topic": 14
+ },
+ {
+  "id": 74,
+  "date": "2022-08-11",
+  "title": "Satellietfoto's laten grote schade zien op Russische militaire basis op de Krim",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 75,
+  "date": "2019-12-04",
+  "title": "Bondscoach Hongaarse shorttrack vertrekt na beledigingen en racisme jegens China",
+  "predicted_topic": -1,
+  "label_topic": -1
+ },
+ {
+  "id": 76,
+  "date": "2017-01-08",
+  "title": "Zonder broek de metro in: no pants subway ride bestaat 15 jaar",
+  "predicted_topic": 15,
+  "label_topic": -1
+ },
+ {
+  "id": 77,
+  "date": "2021-05-10",
+  "title": "Ook laatste huizen Lelystad vrijgegeven na verdachte stof",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 78,
+  "date": "2017-09-12",
+  "title": "Nieuwe, maar niet al te strenge VN-sancties tegen Noord-Korea",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 79,
+  "date": "2024-07-31",
+  "title": "Aantal WW-uitkeringen bij UWV stijgt verder door",
+  "predicted_topic": 1,
+  "label_topic": 1
+ },
+ {
+  "id": 80,
+  "date": "2023-05-03",
+  "title": "Vier inspecties slaan alarm: ontwikkeling asielkinderen nog steeds in gevaar",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 81,
+  "date": "2017-12-15",
+  "title": "Dramatisch verlopen hoorzitting kandidaat-rechter hit op social media",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 82,
+  "date": "2019-06-23",
+  "title": "'Kim blij met brief van Trump'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 83,
+  "date": "2024-06-28",
+  "title": "Kickbokser Ben Saddik veroordeeld tot 40 maanden cel wegens witwassen en oplichting",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 84,
+  "date": "2019-06-18",
+  "title": "21 maanden cel voor delen beelden aanslag Christchurch",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 85,
+  "date": "2023-06-14",
+  "title": "Rutte en deel kabinet proberen landbouwakkoord te redden",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 86,
+  "date": "2019-08-31",
+  "title": "Staking beveiligers Schiphol afgeblazen, partijen weer in gesprek",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 87,
+  "date": "2021-12-12",
+  "title": "Internetwaakhond deelt lijst met software die kwetsbaar is voor hackers",
+  "predicted_topic": 14,
+  "label_topic": 14
+ },
+ {
+  "id": 88,
+  "date": "2023-05-03",
+  "title": "Rusland zegt dat Oekraïne Kremlin heeft aangevallen met drone, Kyiv ontkent",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 89,
+  "date": "2020-02-12",
+  "title": "Ierse privacywaakhond doorzoekt Europees hoofdkantoor van Facebook ",
+  "predicted_topic": 12,
+  "label_topic": 14
+ },
+ {
+  "id": 90,
+  "date": "2019-05-09",
+  "title": "Jarenlange celstraffen voor mislukte coup in Montenegro",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 91,
+  "date": "2022-01-24",
+  "title": "Na uitspraak over spaartaks voorlopig uitstel van aanslagen vermogensbelasting ",
+  "predicted_topic": 11,
+  "label_topic": 0
+ },
+ {
+  "id": 92,
+  "date": "2020-02-08",
+  "title": "Storing straatverlichting in Overijssel en Drenthe verholpen",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 93,
+  "date": "2024-06-21",
+  "title": "Vanavond op tv: Hoorzittingen bewindslieden • Beeldvorming Rutte • Stroomvoorziening Oekraïne • Handelsoorlog China",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 94,
+  "date": "2023-11-13",
+  "title": "Enquête grote gemeenten: ruim kwart van sociale huurhuizen naar 'urgenten'",
+  "predicted_topic": 5,
+  "label_topic": 5
+ },
+ {
+  "id": 95,
+  "date": "2019-12-15",
+  "title": "Duizend kilo illegaal vuurwerk ontdekt in woonwijk IJsselmuiden",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 96,
+  "date": "2021-10-21",
+  "title": "Druk op klimaatrapport: Australië voor kolen, Brazilië tegen flexitariërs",
+  "predicted_topic": 8,
+  "label_topic": 8
+ },
+ {
+  "id": 97,
+  "date": "2018-09-19",
+  "title": "Debat Prinsjesdagstukken over dividendbelasting, maar niet alleen daarover",
+  "predicted_topic": 0,
+  "label_topic": 0
+ },
+ {
+  "id": 98,
+  "date": "2018-11-17",
+  "title": "Mak Italië moet groepswinst aan Portugal laten, Turkije degradeert",
+  "predicted_topic": 10,
+  "label_topic": -1
+ },
+ {
+  "id": 99,
+  "date": "2023-10-17",
+  "title": "Veroordeelde IS'er werkte jaar lang voor Vluchtelingenwerk",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 100,
+  "date": "2023-03-31",
+  "title": "Gevangenis Lelystad probeert personeelstekort aan te pakken met spandoek",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 101,
+  "date": "2021-07-29",
+  "title": "'Amerikaanse ex-kardinaal McCarrick toch voor de rechter om kindermisbruik'",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 102,
+  "date": "2020-01-06",
+  "title": "'Trainen in Qatar helpt om mensenrechtenschendingen weg te poetsen'",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 103,
+  "date": "2024-12-27",
+  "title": "Politie Suriname verhoort meerdere personen in onderzoek naar dood Bouterse",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 104,
+  "date": "2019-01-21",
+  "title": "Tweede arrestatie voor vergismoord ggz-directeur Rob Zweekhorst",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 105,
+  "date": "2022-07-15",
+  "title": "Grenzen helemaal sluiten voor kansloze asielzoekers is onmogelijk, zegt kabinet",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 106,
+  "date": "2017-10-21",
+  "title": "Boeren radeloos door vandalisme: er loopt een gek los",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 107,
+  "date": "2018-11-06",
+  "title": "Amsterdamse avondwinkel voor de zoveelste keer overvallen",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 108,
+  "date": "2021-06-19",
+  "title": "Dode en gewonde bij schietpartij in woning Leeuwarden",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 109,
+  "date": "2019-11-13",
+  "title": "Afzettingsonderzoek Trump na zes weken openbaar: wereld kijkt mee",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 110,
+  "date": "2018-08-14",
+  "title": "Erdogan probeert Trump met gelijke munt terug te betalen",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 111,
+  "date": "2021-02-11",
+  "title": "Shell blijft met name in fossiel investeren, ondanks scherpere CO2-doelstellingen",
+  "predicted_topic": 8,
+  "label_topic": 8
+ },
+ {
+  "id": 112,
+  "date": "2024-09-03",
+  "title": "Vijf Britse kinderen opgepakt voor moord op 80-jarige man",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 113,
+  "date": "2019-10-11",
+  "title": "'Zorgverzekeraars steken miljoenen in zorg Noord-Nederland'",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 114,
+  "date": "2020-10-16",
+  "title": "Bijna 8000 nieuwe besmettingen, 27 coronapatiënten erbij in het ziekenhuis",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 115,
+  "date": "2019-08-26",
+  "title": "Nederland versteent: landbouwgrond wijkt voor bouw",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 116,
+  "date": "2018-09-28",
+  "title": "Blote Trump maakt opwachting in Amsterdam",
+  "predicted_topic": 10,
+  "label_topic": -1
+ },
+ {
+  "id": 117,
+  "date": "2023-08-28",
+  "title": "Overvaller komt via plafond tankstation Rotterdam binnen",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 118,
+  "date": "2022-09-02",
+  "title": "Gasterra legt verantwoordelijkheid voor hoge gaswinning bij ministerie",
+  "predicted_topic": 8,
+  "label_topic": 8
+ },
+ {
+  "id": 119,
+  "date": "2018-02-24",
+  "title": "Judoka Van Dijke snelt in anderhalve minuut naar brons in Düsseldorf",
+  "predicted_topic": -1,
+  "label_topic": -1
+ },
+ {
+  "id": 120,
+  "date": "2021-01-26",
+  "title": "Gemeenten vragen instrument om opmars fastfood te stoppen",
+  "predicted_topic": 13,
+  "label_topic": 13
+ },
+ {
+  "id": 121,
+  "date": "2018-07-03",
+  "title": "FNV daagt Sandd voor de rechter om betaling personeel",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 122,
+  "date": "2018-08-13",
+  "title": "Deels voorwaardelijke celstraf geëist voor bedreigen politici",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 123,
+  "date": "2017-11-10",
+  "title": "Migratiebeleid Rutte III: opvang in de regio is het toverwoord",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 124,
+  "date": "2017-10-18",
+  "title": "Celstraf voor beramen aanslag op islam-critica Pamela Geller",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 125,
+  "date": "2018-07-26",
+  "title": "Trump weigert CNN-journalist op persconferentie",
+  "predicted_topic": 10,
+  "label_topic": 12
+ },
+ {
+  "id": 126,
+  "date": "2022-11-01",
+  "title": "Hoekstra wil dat Chinese politiebureaus in Nederland sluiten",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 127,
+  "date": "2017-01-29",
+  "title": "Rechter na avond vol protesten: VS mag mensen met visum niet wegsturen",
+  "predicted_topic": 12,
+  "label_topic": 6
+ },
+ {
+  "id": 128,
+  "date": "2017-11-17",
+  "title": "Man op Schiphol betrapt met 22 parkieten in bagage",
+  "predicted_topic": 15,
+  "label_topic": 11
+ },
+ {
+  "id": 129,
+  "date": "2019-07-25",
+  "title": "Ons-kent-ons-cultuur leidt tot criminaliteit op Urk",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 130,
+  "date": "2019-12-03",
+  "title": "Haagse burgemeester Remkes: 'Wij laten ons niet chanteren' ",
+  "predicted_topic": 13,
+  "label_topic": 13
+ },
+ {
+  "id": 131,
+  "date": "2023-06-13",
+  "title": "Lien Vos-van Gortel (91), eerste vrouwelijke burgemeester van Utrecht, overleden",
+  "predicted_topic": 13,
+  "label_topic": -1
+ },
+ {
+  "id": 132,
+  "date": "2022-01-23",
+  "title": "Menselijke schedels aangetroffen, politie sluit recent misdrijf uit",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 133,
+  "date": "2021-08-06",
+  "title": "Ministerie: rechter moet bepalen of dansschool vaccinatiebewijs mag vragen ",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 134,
+  "date": "2020-08-31",
+  "title": "Burgemeester tegen Trump: 'Geweld Portland komt deels door uw haatcampagne'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 135,
+  "date": "2022-07-17",
+  "title": "GGD's passen openingstijden van test- en vaccinatielocaties aan om hitte",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 136,
+  "date": "2022-05-19",
+  "title": "Israëlische media: 'Geen strafrechtelijk onderzoek naar dood journalist'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 137,
+  "date": "2018-05-23",
+  "title": "Woningcorporatie discrimineerde op uiterlijk, geaardheid en lichaamsgeur",
+  "predicted_topic": 5,
+  "label_topic": 5
+ },
+ {
+  "id": 138,
+  "date": "2020-08-24",
+  "title": "Ondanks halvering aantal reizigers volgend jaar meer treinen op spoor",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 139,
+  "date": "2017-10-28",
+  "title": "Griekse politie pakt verdachte op voor aanslag op oud-premier",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 140,
+  "date": "2020-03-20",
+  "title": "Man bespeelt drumstel langs drukke snelweg",
+  "predicted_topic": 15,
+  "label_topic": -1
+ },
+ {
+  "id": 141,
+  "date": "2019-07-26",
+  "title": "Arsenal-verdediger Kolasinac jaagt overvallers weg bij Özils auto",
+  "predicted_topic": 11,
+  "label_topic": -1
+ },
+ {
+  "id": 142,
+  "date": "2020-10-22",
+  "title": "Luik brandhaard van coronabesmettingen in België: 'Dit is een oorlogssituatie'",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 143,
+  "date": "2022-08-26",
+  "title": "Schiphol maakt winst in eerste halfjaar 2022",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 144,
+  "date": "2023-10-14",
+  "title": "Vanavond op tv: De situatie in Israël en Gaza • Partijcongres PvdA/GroenLinks ",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 145,
+  "date": "2021-10-28",
+  "title": "Partijen formatie naderen elkaar over stikstof, onteigening niet meer taboe voor CDA",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 146,
+  "date": "2017-03-26",
+  "title": "Trump provoceerde Merkel met 'NAVO-rekening' van 345 miljard euro",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 147,
+  "date": "2021-01-16",
+  "title": "Dertiende en laatste federale executie onder Trump uitgevoerd",
+  "predicted_topic": 10,
+  "label_topic": 11
+ },
+ {
+  "id": 148,
+  "date": "2018-08-29",
+  "title": "Nederland weigert een op de vijf Syrische asielzoekers vanwege denkbeelden",
+  "predicted_topic": 6,
+  "label_topic": 6
+ },
+ {
+  "id": 149,
+  "date": "2018-12-25",
+  "title": "Doden bij aanslag met gekaapte stadsbus in China",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 150,
+  "date": "2021-07-01",
+  "title": "Noodgedwongen verlaten Johan en Janny hun huisje aan het spoor",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 151,
+  "date": "2020-12-29",
+  "title": "Kinderartsen: 'Vaccineer jonge kinderen tegen rotavirus en ontlast de zorg'",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 152,
+  "date": "2019-05-15",
+  "title": "Scepsis bij bondgenoten VS over dreiging in Irak",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 153,
+  "date": "2020-11-28",
+  "title": "Overvaller richt wapen op winkelend publiek Almere Buiten",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 154,
+  "date": "2020-12-10",
+  "title": "Britse oorlogsmisdaden in Irak 'aannemelijk', maar Strafhof stopt onderzoek",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 155,
+  "date": "2023-12-06",
+  "title": "Italië stapt uit infrastructuurproject Nieuwe Zijderoute van China",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 156,
+  "date": "2021-12-09",
+  "title": "Nieuw medicijn taaislijmziekte toch in basispakket: 'Dit geeft letterlijk meer lucht'",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 157,
+  "date": "2019-09-25",
+  "title": "'Roemeense' buffeltreinen gaan terug naar NS",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 158,
+  "date": "2018-07-24",
+  "title": "Verdachte opgepakt voor grote natuurbrand op De Hoge Veluwe",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 159,
+  "date": "2023-04-13",
+  "title": "21-jarige man aangehouden voor groot Defensie-lek in Verenigde Staten",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 160,
+  "date": "2024-12-24",
+  "title": "Syrische verzetsbewegingen worden ondergebracht in ministerie van Defensie",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 161,
+  "date": "2021-07-07",
+  "title": "Drie oud-medewerkers gevangenis Roermond veroordeeld voor fraude",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 162,
+  "date": "2023-08-21",
+  "title": "Drie aanhoudingen na vechtpartij op campus Nijmeegse Radboud Universiteit",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 163,
+  "date": "2018-06-09",
+  "title": "Klimaatactivisten protesteren tegen Shell in Van Gogh Museum",
+  "predicted_topic": 8,
+  "label_topic": 8
+ },
+ {
+  "id": 164,
+  "date": "2020-12-17",
+  "title": "Europees Hof: Nederland moet Poolse verdachte toch uitleveren",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 165,
+  "date": "2019-04-06",
+  "title": "Rechter aan huis: 80-plussers steeds vaker gedwongen opgenomen",
+  "predicted_topic": 11,
+  "label_topic": 2
+ },
+ {
+  "id": 166,
+  "date": "2019-02-10",
+  "title": "Tienduizenden zieken thuis met uitkering, zonder controle UWV",
+  "predicted_topic": 1,
+  "label_topic": 1
+ },
+ {
+  "id": 167,
+  "date": "2019-02-12",
+  "title": "Nederland onderaan EU-lijst duurzame energie",
+  "predicted_topic": 8,
+  "label_topic": 8
+ },
+ {
+  "id": 168,
+  "date": "2020-11-23",
+  "title": "Trump zet advocaat uit juridisch team",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 169,
+  "date": "2024-03-25",
+  "title": "Gezamenlijke oproep kinderartsen: 'Laat je kind vaccineren'",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 170,
+  "date": "2022-03-17",
+  "title": "Franse zenders moeten op zwart in Mali, persvrijheid zwaar onder druk",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 171,
+  "date": "2018-02-11",
+  "title": "Vluchten Schiphol tot in de avond vertraagd door windstoten",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 172,
+  "date": "2018-01-17",
+  "title": "Met deze test bewees Trump dat hij 'messcherp' is",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 173,
+  "date": "2017-11-22",
+  "title": "Kamer: bekijken of apotheker medicijnen kan maken",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 174,
+  "date": "2020-06-08",
+  "title": "Journalistieke Tegel naar NOS en NRC voor onderzoek Hawija",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 175,
+  "date": "2019-07-21",
+  "title": "Man die in Duitsland vrouw voor trein duwde handelde uit 'pure moordlust'",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 176,
+  "date": "2019-12-30",
+  "title": "'Het groene goud', steeds meer Chinese boeren kweken hennep",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 177,
+  "date": "2021-12-18",
+  "title": "A2 bij Vianen tijdelijk dicht vanwege arrestaties en onderzoek na achtervolging",
+  "predicted_topic": 11,
+  "label_topic": 15
+ },
+ {
+  "id": 178,
+  "date": "2018-02-03",
+  "title": "Boeren mogen fipronilmest aanlengen en vergisten",
+  "predicted_topic": 9,
+  "label_topic": 9
+ },
+ {
+  "id": 179,
+  "date": "2024-01-31",
+  "title": "Universiteiten zetten bijbanen hoogleraren online",
+  "predicted_topic": 3,
+  "label_topic": 3
+ },
+ {
+  "id": 180,
+  "date": "2021-04-14",
+  "title": "Agent in Minnesota die schoot op zwarte verdachte vervolgd voor doodslag",
+  "predicted_topic": 11,
+  "label_topic": 11
+ },
+ {
+  "id": 181,
+  "date": "2021-05-09",
+  "title": "EU bestelt vanaf juni geen nieuwe AstraZeneca-vaccins meer",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 182,
+  "date": "2020-06-24",
+  "title": "Rijkswaterstaat adviseert paraplu voor automobilisten vanwege hitte",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 183,
+  "date": "2018-03-26",
+  "title": "Gemeenten overwegen wethouders met kennis van zaken",
+  "predicted_topic": 13,
+  "label_topic": 13
+ },
+ {
+  "id": 184,
+  "date": "2019-07-07",
+  "title": "Iran produceert hoger verrijkt uranium dan toegestaan",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 185,
+  "date": "2024-01-24",
+  "title": "Europese Commissie wil met nieuwe wet investeringen uit Rusland en China weren",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 186,
+  "date": "2018-07-25",
+  "title": "Rijkswaterstaat en waterschappen bereiden zich voor op landelijk watertekort",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 187,
+  "date": "2017-09-23",
+  "title": "China: minder olie naar Noord-Korea, textielimport gestaakt",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 188,
+  "date": "2021-02-03",
+  "title": "Internationale gemeenschap veroordeelt celstraf Russische oppositieleider Navalny",
+  "predicted_topic": 11,
+  "label_topic": 10
+ },
+ {
+  "id": 189,
+  "date": "2017-12-28",
+  "title": "'Turkije en Nederland gaan weer ambassadeurs uitwisselen'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 190,
+  "date": "2019-04-19",
+  "title": "#Enough: protest van Premier League-voetballers op sociale media tegen racisme ",
+  "predicted_topic": -1,
+  "label_topic": -1
+ },
+ {
+  "id": 191,
+  "date": "2021-08-05",
+  "title": "RIVM: vaccins beschermen bij alfavariant tegen overdracht coronavirus",
+  "predicted_topic": 2,
+  "label_topic": 2
+ },
+ {
+  "id": 192,
+  "date": "2018-10-14",
+  "title": "Tadic mist strafschop en speelt gelijk, Rusland zet stijgende lijn voort",
+  "predicted_topic": -1,
+  "label_topic": -1
+ },
+ {
+  "id": 193,
+  "date": "2020-06-23",
+  "title": "Wekdienst 23/6: Demonstratie evenementensector • Rutte ontvangt Macron",
+  "predicted_topic": 12,
+  "label_topic": 12
+ },
+ {
+  "id": 194,
+  "date": "2023-03-22",
+  "title": "ProRail: dassen op veertig plekken bij het spoor aanwezig",
+  "predicted_topic": 15,
+  "label_topic": 15
+ },
+ {
+  "id": 195,
+  "date": "2024-10-17",
+  "title": "Minder mensen in armoede door nieuwe definitie",
+  "predicted_topic": 1,
+  "label_topic": 1
+ },
+ {
+  "id": 196,
+  "date": "2019-11-23",
+  "title": "'Wij komen met bloemen en vlaggen, het leger slaat terug met traangas'",
+  "predicted_topic": 10,
+  "label_topic": 10
+ },
+ {
+  "id": 197,
+  "date": "2018-01-19",
+  "title": "Amsterdam wil leraren naar stad trekken met voorrang op woningmarkt",
+  "predicted_topic": 5,
+  "label_topic": 5
+ },
+ {
+  "id": 198,
+  "date": "2024-02-16",
+  "title": "Vanavond op tv: Russische oppositieleider Navalny overleden • Rutte over internationale conflicten • Omtzigt spreekt NSC-achterban",
+  "predicted_topic": 15,
+  "label_topic": 10
+ },
+ {
+  "id": 199,
+  "date": "2020-10-30",
+  "title": "De uitzending van 30 oktober: Spoedberaad in Nice / Verstopping in het ziekenhuis / Steun voor verhoging minimumloon / Strengere maatregelen in België ",
+  "predicted_topic": 2,
+  "label_topic": -1
+ }
+]

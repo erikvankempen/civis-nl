@@ -1,0 +1,109 @@
+{
+  "built_at": "2026-12-25T16:36:31.173Z",
+  "window": [
+    "2017-01-01",
+    "2026-12-25"
+  ],
+  "total_days": 3646,
+  "days_with_news": 2995,
+  "day_coverage_pct": 82.1,
+  "articles_total": 204159,
+  "untopiced": 150069,
+  "by_year": {
+    "2017": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 7337
+    },
+    "2018": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 6744
+    },
+    "2019": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 6565
+    },
+    "2020": {
+      "days": 366,
+      "days_with_news": 366,
+      "articles": 7497
+    },
+    "2021": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 6643
+    },
+    "2022": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 6438
+    },
+    "2023": {
+      "days": 365,
+      "days_with_news": 365,
+      "articles": 5597
+    },
+    "2024": {
+      "days": 366,
+      "days_with_news": 366,
+      "articles": 5954
+    },
+    "2025": {
+      "days": 365,
+      "days_with_news": 73,
+      "articles": 1315
+    },
+    "2026": {
+      "days": 359,
+      "days_with_news": 0,
+      "articles": 0
+    }
+  },
+  "per_topic": {
+    "tax": 395,
+    "welfare": 664,
+    "healthcare": 5723,
+    "education": 1906,
+    "pensions": 437,
+    "housing": 657,
+    "immigration": 2190,
+    "integration": 94,
+    "climate": 1874,
+    "agriculture": 1302,
+    "defence": 14007,
+    "law": 15782,
+    "liberties": 2268,
+    "regions": 1973,
+    "data": 649,
+    "infrastructure": 4169
+  },
+  "sources": {
+    "nos-articles": 204159,
+    "nos-rss-wayback": 0
+  },
+  "corpus": {
+    "lines": 20000,
+    "threads": 4000,
+    "per_topic_threads": {
+      "0": 41,
+      "1": 98,
+      "2": 395,
+      "3": 343,
+      "4": 49,
+      "5": 97,
+      "6": 394,
+      "7": 1,
+      "8": 340,
+      "9": 219,
+      "10": 394,
+      "11": 394,
+      "12": 394,
+      "13": 352,
+      "14": 95,
+      "15": 394
+    }
+  },
+  "method": "NOS article dump (HF krytonguard/dutch_newsarticles_nos.nl) 2014-2025 + Wayback snapshots of feeds.nos.nl/nosnieuwsalgemeen (2025-2026); keyword topic classifier; lexicon tone in [-0.8,0.8]"
+}

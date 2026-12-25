@@ -1,0 +1,249 @@
+{
+  "n": 200,
+  "accuracy": 0.85,
+  "correct": 170,
+  "per_label": {
+    "tax": {
+      "n": 2,
+      "correct": 1
+    },
+    "welfare": {
+      "n": 3,
+      "correct": 3
+    },
+    "healthcare": {
+      "n": 16,
+      "correct": 15
+    },
+    "education": {
+      "n": 3,
+      "correct": 3
+    },
+    "housing": {
+      "n": 4,
+      "correct": 4
+    },
+    "immigration": {
+      "n": 8,
+      "correct": 7
+    },
+    "climate": {
+      "n": 6,
+      "correct": 5
+    },
+    "agriculture": {
+      "n": 8,
+      "correct": 8
+    },
+    "defence": {
+      "n": 45,
+      "correct": 40
+    },
+    "law": {
+      "n": 55,
+      "correct": 52
+    },
+    "liberties": {
+      "n": 7,
+      "correct": 6
+    },
+    "regions": {
+      "n": 5,
+      "correct": 4
+    },
+    "data": {
+      "n": 6,
+      "correct": 4
+    },
+    "infrastructure": {
+      "n": 15,
+      "correct": 14
+    },
+    "none": {
+      "n": 17,
+      "correct": 4
+    }
+  },
+  "errors": [
+    {
+      "id": 3,
+      "pred": 2,
+      "label": -1,
+      "title": "Coronavirus legt sport in China plat, maar Champions League gaat door"
+    },
+    {
+      "id": 9,
+      "pred": 2,
+      "label": -1,
+      "title": "De uitzending van 18 maart: Kamerdebat over beleid coronacrisis / Is een totale lockdown te handhaven? / Grootschalig onderzoek met tbc-vaccin"
+    },
+    {
+      "id": 18,
+      "pred": 10,
+      "label": -1,
+      "title": "Groeiend aantal modebedrijven wil weg van 'race to bottom' in China"
+    },
+    {
+      "id": 21,
+      "pred": 11,
+      "label": 10,
+      "title": "IS-groepering valt ziekenhuis Kabul binnen: meer dan 30 doden"
+    },
+    {
+      "id": 23,
+      "pred": 12,
+      "label": 10,
+      "title": "Leider Marokkaanse protestbeweging zoekt steun in Europa"
+    },
+    {
+      "id": 40,
+      "pred": 6,
+      "label": -1,
+      "title": "Nederlanders met hoog inkomen zonder migratieachtergrond leven meest in eigen bubbel"
+    },
+    {
+      "id": 48,
+      "pred": 11,
+      "label": 13,
+      "title": "Gemeente Amsterdam en app Parkeerwekker voor de rechter "
+    },
+    {
+      "id": 53,
+      "pred": 10,
+      "label": -1,
+      "title": "UEFA stelt EK-kwalificatieduel Israël-Zwitserland uit door oorlog"
+    },
+    {
+      "id": 57,
+      "pred": 10,
+      "label": 11,
+      "title": "Man gooit explosief naar ambassade VS in Montenegro"
+    },
+    {
+      "id": 59,
+      "pred": 12,
+      "label": 10,
+      "title": "Israëlische premier Netanyahu krijgt pacemaker, te midden van protesten"
+    },
+    {
+      "id": 70,
+      "pred": 11,
+      "label": 8,
+      "title": "Rechter zet streep door gratis verwijdering van gasaansluiting"
+    },
+    {
+      "id": 71,
+      "pred": 11,
+      "label": -1,
+      "title": "Graf wil niet meer naar de Spelen: dit is een vies politiek spel"
+    },
+    {
+      "id": 73,
+      "pred": 11,
+      "label": 14,
+      "title": "Negen verdachten van DigiD-fraude voor de rechter"
+    },
+    {
+      "id": 76,
+      "pred": 15,
+      "label": -1,
+      "title": "Zonder broek de metro in: no pants subway ride bestaat 15 jaar"
+    },
+    {
+      "id": 89,
+      "pred": 12,
+      "label": 14,
+      "title": "Ierse privacywaakhond doorzoekt Europees hoofdkantoor van Facebook "
+    },
+    {
+      "id": 91,
+      "pred": 11,
+      "label": 0,
+      "title": "Na uitspraak over spaartaks voorlopig uitstel van aanslagen vermogensbelasting "
+    },
+    {
+      "id": 98,
+      "pred": 10,
+      "label": -1,
+      "title": "Mak Italië moet groepswinst aan Portugal laten, Turkije degradeert"
+    },
+    {
+      "id": 116,
+      "pred": 10,
+      "label": -1,
+      "title": "Blote Trump maakt opwachting in Amsterdam"
+    },
+    {
+      "id": 125,
+      "pred": 10,
+      "label": 12,
+      "title": "Trump weigert CNN-journalist op persconferentie"
+    },
+    {
+      "id": 127,
+      "pred": 12,
+      "label": 6,
+      "title": "Rechter na avond vol protesten: VS mag mensen met visum niet wegsturen"
+    },
+    {
+      "id": 128,
+      "pred": 15,
+      "label": 11,
+      "title": "Man op Schiphol betrapt met 22 parkieten in bagage"
+    },
+    {
+      "id": 131,
+      "pred": 13,
+      "label": -1,
+      "title": "Lien Vos-van Gortel (91), eerste vrouwelijke burgemeester van Utrecht, overleden"
+    },
+    {
+      "id": 140,
+      "pred": 15,
+      "label": -1,
+      "title": "Man bespeelt drumstel langs drukke snelweg"
+    },
+    {
+      "id": 141,
+      "pred": 11,
+      "label": -1,
+      "title": "Arsenal-verdediger Kolasinac jaagt overvallers weg bij Özils auto"
+    },
+    {
+      "id": 147,
+      "pred": 10,
+      "label": 11,
+      "title": "Dertiende en laatste federale executie onder Trump uitgevoerd"
+    },
+    {
+      "id": 165,
+      "pred": 11,
+      "label": 2,
+      "title": "Rechter aan huis: 80-plussers steeds vaker gedwongen opgenomen"
+    },
+    {
+      "id": 177,
+      "pred": 11,
+      "label": 15,
+      "title": "A2 bij Vianen tijdelijk dicht vanwege arrestaties en onderzoek na achtervolging"
+    },
+    {
+      "id": 188,
+      "pred": 11,
+      "label": 10,
+      "title": "Internationale gemeenschap veroordeelt celstraf Russische oppositieleider Navalny"
+    },
+    {
+      "id": 198,
+      "pred": 15,
+      "label": 10,
+      "title": "Vanavond op tv: Russische oppositieleider Navalny overleden • Rutte over internationale conflicten • Omtzigt spreekt NSC-achterban"
+    },
+    {
+      "id": 199,
+      "pred": 2,
+      "label": -1,
+      "title": "De uitzending van 30 oktober: Spoedberaad in Nice / Verstopping in het ziekenhuis / Steun voor verhoging minimumloon / Strengere maatregelen in België "
+    }
+  ]
+}

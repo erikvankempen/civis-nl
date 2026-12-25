@@ -16,7 +16,7 @@ const seen = new Set(
 );
 const files = fs
   .readdirSync(`data/nl/${dir}`)
-  .filter((f) => f.startsWith(prefix) && !f.startsWith(".") && (f.endsWith(".zip") || f.endsWith(".csv") || f.endsWith(".RData") || f.endsWith(".json")))
+  .filter((f) => f.startsWith(prefix) && !f.startsWith(".") && (f.endsWith(".zip") || f.endsWith(".csv") || f.endsWith(".RData") || f.endsWith(".json") || f.endsWith(".gz")))
   .sort();
 const add = [];
 for (const f of files) {
