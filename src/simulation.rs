@@ -1107,6 +1107,143 @@ impl Simulation {
             self.news_effects_json()
         );
         fs::write(web_dir.join("state.json"), state)?;
+        // Truth Desk: the operator's unfiltered view — true state, what was censored, story
+        // internals, directives and model traces. No password; public demo instance.
+        let snap = self.kpi_snapshot();
+        let wsum: f32 = self.citizens.iter().map(|c| c.weight).sum::<f32>().max(1e-6);
+        let mean = |f: &dyn Fn(&crate::people::Citizen) -> f32| -> f32 {
+            self.citizens.iter().map(|c| f(c) * c.weight).sum::<f32>() / wsum
+        };
+        let hope = mean(&|c| c.hope);
+        let fear = mean(&|c| c.fear);
+        let cens_aware = mean(&|c| c.censorship_awareness);
+        let policy_arr = self
+            .policy
+            .iter()
+            .map(|v| format!("{:.1}", v))
+            .collect::<Vec<_>>()
+            .join(",");
+        let hidden = match self
+            .latest_edition
+            .as_ref()
+            .and_then(|ed| ed.censored_story.clone())
+        {
+            Some(h) => format!(
+                "{{\"headline\":\"{}\",\"body\":\"{}\",\"section\":\"{}\",\"topic\":{},\"tone_gov\":{:.2},\"weight\":{:.2},\"sensitive\":{}}}",
+                esc(&h.headline),
+                esc(&h.body),
+                esc(h.section),
+                h.topic.min(15),
+                h.tone_gov,
+                h.weight,
+                h.sensitive
+            ),
+            None => "null".to_string(),
+        };
+        let ed_json = match &self.latest_edition {
+            Some(ed) => ed
+                .stories
+                .iter()
+                .map(|st| {
+                    format!(
+                        "{{\"headline\":\"{}\",\"section\":\"{}\",\"topic\":{},\"topic_name\":\"{}\",\"tone_gov\":{:.2},\"tone_target\":{:.2},\"weight\":{:.2},\"sensitive\":{},\"target_party\":{}}}",
+                        esc(&st.headline),
+                        esc(st.section),
+                        st.topic.min(15),
+                        esc(ISSUES[st.topic.min(15)]),
+                        st.tone_gov,
+                        st.tone_target,
+                        st.weight,
+                        st.sensitive,
+                        match st.target_party {
+                            Some(p) => format!("\"{}\"", self.parties[p].abbr),
+                            None => "null".to_string(),
+                        }
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(","),
+            None => String::new(),
+        };
+        let dir_json = self
+            .directives
+            .iter()
+            .map(|d| {
+                format!(
+                    "{{\"id\":{},\"kind\":\"{}\",\"topic\":{},\"topic_name\":\"{}\",\"dir\":{},\"strength\":{:.2},\"days_left\":{},\"total_days\":{},\"regions\":[{}],\"bill_filed\":{},\"label\":\"{}\"}}",
+                    d.id,
+                    match d.kind {
+                        Kind::Pressure => "pressure",
+                        Kind::Decision => "decision",
+                    },
+                    d.topic,
+                    esc(ISSUES[d.topic.min(15)]),
+                    d.dir,
+                    d.strength,
+                    d.days_left,
+                    d.total_days,
+                    d.regions.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(","),
+                    d.bill_filed,
+                    esc(&d.label)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let tail = |v: &[String], n: usize| -> String {
+            v.iter()
+                .rev()
+                .take(n)
+                .rev()
+                .map(|l| format!("\"{}\"", esc(l)))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let party_updates: u32 = self.party_nets.iter().map(|n| n.updates).sum();
+        let truth = format!(
+            "{{\"day\":{},\"date\":\"{}\",\"seed\":{},\"population\":{},\"citizens\":{},\"true\":{{\"approval\":{:.2},\"trust_gov\":{:.4},\"trust_press\":{:.4},\"anger\":{:.4},\"hope\":{:.4},\"fear\":{:.4},\"unrest\":{:.4},\"turnout\":{:.4},\"press_freedom\":{:.2},\"democracy\":{:.2},\"subscribers\":{:.0},\"confidence\":{:.4},\"growth\":{:.4},\"inflation\":{:.4},\"unemployment\":{:.4},\"debt\":{:.4},\"gdp_pc\":{:.0},\"policy\":[{}]}},\"censorship\":{{\"censored_today\":{},\"blank\":{},\"total\":{},\"awareness\":{:.4},\"hidden_story\":{}}},\"edition\":[{}],\"directives\":[{}],\"models\":{{\"editor_updates\":{},\"editor_reward\":{:.3},\"forecast_mse\":{:.5},\"party_updates\":{},\"corpus\":{},\"active_threads\":{},\"llm_generated\":{},\"llm_last_error\":\"{}\",\"learning_tail\":[{}],\"editor_learning_tail\":[{}],\"events_tail\":[{}]}}}}",
+            self.day,
+            date_label(self.day.saturating_sub(1)),
+            self.cfg.seed,
+            self.cfg.population,
+            self.citizens.len(),
+            snap.approval,
+            snap.trust_gov,
+            snap.trust_press,
+            snap.anger,
+            hope,
+            fear,
+            snap.unrest,
+            snap.turnout,
+            snap.press_freedom,
+            snap.democracy,
+            snap.subscribers,
+            snap.confidence,
+            snap.growth,
+            self.economy.inflation,
+            snap.unemployment,
+            self.economy.debt,
+            self.economy.gdp * 1_000_000.0 / NL_POP as f32,
+            policy_arr,
+            self.last_censored_today,
+            self.last_blank,
+            self.total_censored,
+            cens_aware,
+            hidden,
+            ed_json,
+            dir_json,
+            self.editor.updates,
+            self.editor.total_reward,
+            self.forecast_mse,
+            party_updates,
+            self.corpus.len(),
+            self.active_threads.len(),
+            self.llm_generated,
+            esc(&self.llm_last_error),
+            tail(&self.learning_log, 3),
+            tail(&self.editor_learning, 3),
+            tail(&self.events_log, 8)
+        );
+        fs::write(web_dir.join("truth.json"), truth)?;
         if let Some(ed) = &self.latest_edition {
             fs::write(web_dir.join("edition.md"), &ed.markdown)?;
             let html = format!(
