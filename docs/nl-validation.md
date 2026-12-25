@@ -66,11 +66,12 @@ Ablation: approval trajectories differ by <1 pt; the EconomyNet drift is clipped
 - Verified: `curl /` → 200, 29 KB page (masthead “De Civis Gazette”, NL labels in
   `web.rs`/`press.rs`); `/api/state` → day 2, 15 parties, regions Groningen/Friesland/
   Drenthe/Flevoland, government D66–VVD–CDA, approval 49.25.
-- **Not done:** public HTTPS vhost. `civis.flugbahn.space` on x-3 uses a per-host
-  Cloudflare Origin CA cert and there is no Cloudflare API token available on this host
-  to create the DNS record + cert for `civis-nl.flugbahn.space`. Needs Erik's CF token
-  (or dashboard action): A/CNAME → x-3, origin cert, then a Caddy block mirroring
-  `civis.flugbahn.space` → `100.91.140.74:8788`.
+- **Public site:** `https://civis-nl.flugbahn.space` is live (verified 200, valid TLS,
+  `/api/state` day 64, 15 parties, 12 provinces, D66–VVD–CDA). Setup: Cloudflare A record
+  `civis-nl` → 46.34.3.206 (proxied, zone 91c6ddaa4e259a95a55b5cd13f992ce4), Cloudflare
+  Origin CA cert issued via API for the exact name (expires 2041), installed as
+  `/etc/caddy/certs/civis-nl.flugbahn.space.{pem,key}` (caddy:caddy 640) and a Caddy
+  block on x-3 mirroring `civis.flugbahn.space` → `100.91.140.74:8788`.
 
 ## Still open from the plan
 
