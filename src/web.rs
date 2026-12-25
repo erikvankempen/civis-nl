@@ -628,14 +628,13 @@ async function postControl(obj){
   }catch(e){alert('Control error: '+e);}
   setTimeout(render,700);
 }
-function renderControl(s,ctl){
-  if(!s||s.starting){document.getElementById('control-content').innerHTML='<div class="kicker">Waiting for day 0…</div>';return;}
-  const active=(ctl&&ctl.active)||[];
-  const activeHtml=active.length?active.map(d=>`<div class="active-dir"><b>${esc(d.label)}</b> <span class="small">· #${d.id} · ${d.kind} · strength ${Number(d.strength).toFixed(1)} · ${d.days_left}/${d.total_days} days left${d.bill_filed?' · bill filed':''}</span><br><button data-cancel="${d.id}">Cancel</button></div>`).join(''):'<div class="small">No active directives — the world runs on the seed and the corpus.</div>';
+function controlShell(){
+  const el=document.getElementById('control-content');
+  if(el.dataset.built==='1')return;
   const opts=TOPICS.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join('');
   const provs=PROVINCES.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('');
-  document.getElementById('control-content').innerHTML=`
-  <div class="kicker">Control centre · day ${s.day} · ${esc(s.date)}${s.directives_active?' · '+s.directives_active+' active':''}</div>
+  el.innerHTML=`
+  <div class="kicker" id="ctl-head">Control centre</div>
   <div class="card ctl"><h2>Reset</h2>
     <button class="danger" id="ctl-reset">Reset to seed (day 0)</button>
     <div class="small">Rebuilds the world from the seed and the pretrained checkpoints: day 0, initial polls, cabinet and economy. Current outputs are archived; active directives are cleared.</div>
@@ -662,9 +661,26 @@ function renderControl(s,ctl){
       <div class="small">A cabinet bill enters the Tweede Kamer at the next legislative slot, then goes to the Eerste Kamer 10–14 days later. The cabinet is a minority (66/150), so bills can fail in either chamber; a Senate rejection is final and may produce a novelle.</div>
     </div>
   </div>
-  <div class="card ctl"><h2>Active directives</h2>${activeHtml}
-    ${active.length?'<button id="ctl-clear">Clear all</button>':''}
-  </div>`;
+  <div class="card ctl"><h2>Active directives</h2><div id="ctl-active"></div></div>`;
+  el.dataset.built='1';
+}
+function renderControl(s,ctl){
+  const el=document.getElementById('control-content');
+  if(!s||s.starting){if(el.dataset.built!=='1')el.innerHTML='<div class="kicker">Waiting for day 0…</div>';return;}
+  controlShell();
+  // Only the header and the active-directive list are live; the form is built once so
+  // the 8-second refresh never wipes what the user has selected.
+  document.getElementById('ctl-head').textContent=`Control centre · day ${s.day} · ${s.date}${s.directives_active?' · '+s.directives_active+' active':''}`;
+  const active=(ctl&&ctl.active)||[];
+  const sig=JSON.stringify(active);
+  const box=document.getElementById('ctl-active');
+  if(box.dataset.sig===sig)return;
+  box.dataset.sig=sig;
+  if(!active.length){
+    box.innerHTML='<div class="small">No active directives — the world runs on the seed and the corpus.</div>';
+    return;
+  }
+  box.innerHTML=active.map(d=>`<div class="active-dir"><b>${esc(d.label)}</b> <span class="small">· #${d.id} · ${d.kind} · strength ${Number(d.strength).toFixed(1)} · ${d.days_left}/${d.total_days} days left${d.bill_filed?' · bill filed':''}</span><br><button data-cancel="${d.id}">Cancel</button></div>`).join('')+'<div style="margin-top:6px"><button id="ctl-clear">Clear all</button></div>';
 }
 function wireControl(s){
   renderControl(s,window.__civisCtl);
