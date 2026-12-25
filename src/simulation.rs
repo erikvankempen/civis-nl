@@ -263,7 +263,13 @@ impl Simulation {
             editor_learning: Vec::new(),
             economy_log: Vec::new(),
             regions_log: Vec::new(),
-            election_shares: shares,
+            election_shares: {
+                let mut e = [0.0f32; NPARTIES];
+                for p in 0..NPARTIES {
+                    e[p] = shares[p] * 100.0;
+                }
+                e
+            },
         })
     }
 
