@@ -13,8 +13,8 @@ use crate::government::{form_government, propose_bill, vote_chamber, vote_senate
 use crate::neural::{party_features, ForecastNet, PartyNets, TONES};
 use crate::parties::{default_parties, spectrum, update_support, Party};
 use crate::people::{
-    citizen_day, generate_population, mean_metric, mean_trust, region_trusts, support_shares,
-    Citizen,
+    citizen_day, generate_population, mean_metric, mean_trust, region_aggregates, region_trusts,
+    support_shares, Citizen, RegionAggregate,
 };
 use crate::press::{Edition, Press, Story};
 use crate::rng::Rng;
@@ -114,6 +114,9 @@ pub struct Simulation {
     pub active_threads: Vec<ActiveThread>,
     pub coverage: [f32; 16],
     pub editor_learning: Vec<String>,
+    pub economy_log: Vec<String>,
+    pub regions_log: Vec<String>,
+    pub election_shares: [f32; NPARTIES],
 }
 
 fn section_static(s: &str) -> &'static str {
@@ -258,6 +261,9 @@ impl Simulation {
             active_threads: Vec::new(),
             coverage: [0.0; 16],
             editor_learning: Vec::new(),
+            economy_log: Vec::new(),
+            regions_log: Vec::new(),
+            election_shares: shares,
         })
     }
 
@@ -346,6 +352,8 @@ impl Simulation {
         fs::write(self.cfg.out_dir.join("events.jsonl"), self.events_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("opinion.jsonl"), self.opinion_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("politics.jsonl"), self.politics_log.join("\n"))?;
+        fs::write(self.cfg.out_dir.join("economy.jsonl"), self.economy_log.join("\n"))?;
+        fs::write(self.cfg.out_dir.join("regions.jsonl"), self.regions_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("elections.jsonl"), self.elections_log.join("\n"))?;
         fs::write(self.cfg.out_dir.join("learning.jsonl"), self.learning_log.join("\n"))?;
         fs::write(
@@ -436,11 +444,13 @@ impl Simulation {
             .map(|p| {
                 let (x, y) = spectrum(p);
                 format!(
-                    "{{\"abbr\":\"{}\",\"name\":\"{}\",\"leader\":\"{}\",\"poll\":{:.4},\"seats\":{},\"senate\":{},\"in_gov\":{},\"spectrum\":{{\"econ\":{:.3},\"social\":{:.3}}}}}",
+                    "{{\"abbr\":\"{}\",\"name\":\"{}\",\"leader\":\"{}\",\"poll\":{:.4},\"last_poll\":{:.4},\"election_share\":{:.2},\"seats\":{},\"senate\":{},\"in_gov\":{},\"spectrum\":{{\"econ\":{:.3},\"social\":{:.3}}}}}",
                     p.abbr,
                     esc(p.name),
                     esc(p.leader_name),
                     p.poll,
+                    p.last_poll,
+                    self.election_shares[p.id],
                     p.seats,
                     p.senate_seats,
                     p.in_government,
@@ -449,8 +459,32 @@ impl Simulation {
                 )
             })
             .collect();
+        let reg_aggs = region_aggregates(&self.citizens);
+        let regions_json: Vec<String> = (0..NREGIONS)
+            .map(|r| {
+                let ra = &reg_aggs[r];
+                format!(
+                    "{{\"name\":\"{}\",\"population\":{:.0},\"approval\":{:.1},\"econ\":{:.1},\"press\":{:.1},\"anger\":{:.1},\"turnout\":{:.1},\"cens\":{:.1},\"top_issue\":\"{}\",\"top_issue_score\":{:.2},\"council\":[{}]}}",
+                    REGIONS[r],
+                    ra.population,
+                    ra.approval * 100.0,
+                    ra.econ_perception * 100.0,
+                    ra.press_trust * 100.0,
+                    ra.anger * 100.0,
+                    ra.turnout * 100.0,
+                    ra.censorship_awareness * 100.0,
+                    ISSUES[ra.top_issue.min(15)],
+                    ra.top_issue_score,
+                    self.regional_councils[r]
+                        .iter()
+                        .map(|x| x.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+            })
+            .collect();
         let state = format!(
-            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5}}},\"parties\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{}}}",
+            "{{\"day\":{},\"date\":\"{}\",\"edition_no\":{},\"edition_kicker\":\"Latest edition\",\"lead\":{},\"headlines\":[{}],\"gov\":{},\"approval\":{:.2},\"democracy\":{:.2},\"press_freedom\":{:.2},\"unrest\":{:.3},\"economy\":{{\"growth\":{:.5},\"inflation\":{:.5},\"unemployment\":{:.5},\"debt\":{:.5},\"confidence\":{:.5},\"gdp_pc\":{:.0}}},\"parties\":[{}],\"regions\":[{}],\"press\":{{\"subscribers\":{:.0},\"trust\":{:.3},\"censored_total\":{},\"censored_today\":{},\"blank\":{}}},\"next_election_day\":{},\"last_election\":{}}}",
             self.day,
             crate::world::date_label(self.day.saturating_sub(1)),
             self.day,
@@ -465,7 +499,10 @@ impl Simulation {
             self.economy.inflation,
             self.economy.unemployment,
             self.economy.debt,
+            self.economy.confidence,
+            self.economy.gdp * 1_000_000.0 / 380_000.0,
             parties_json.join(","),
+            regions_json.join(","),
             self.press.subscribers,
             self.press.trust,
             self.total_censored,
@@ -962,6 +999,7 @@ impl Simulation {
             day,
         );
         self.elections_run += 1;
+        self.election_shares = result.votes;
         for p in 0..NPARTIES {
             let prev = self.parties[p].seats;
             self.parties[p].seats = result.seats[p];
@@ -1267,25 +1305,31 @@ impl Simulation {
                 ));
             }
         }
+        let reg_aggs: [RegionAggregate; NREGIONS] = region_aggregates(&self.citizens);
         let after_regions = if train_forecast {
-            region_trusts(&self.citizens)
+            let mut a = [0.0f32; NREGIONS];
+            for r in 0..NREGIONS {
+                a[r] = reg_aggs[r].approval;
+            }
+            a
         } else {
             [0.0f32; NREGIONS]
         };
-        // One pass for all daily citizen averages.
+        // Roll the regional aggregates up to national averages.
         let mut sum_trust = 0.0f32;
         let mut sum_press = 0.0f32;
         let mut sum_anger = 0.0f32;
         let mut sum_cens = 0.0f32;
         let mut sum_turn = 0.0f32;
         let mut sum_weight = 0.0f32;
-        for c in &self.citizens {
-            sum_trust += c.weight * c.trust_gov;
-            sum_press += c.weight * c.trust_press;
-            sum_anger += c.weight * c.anger;
-            sum_cens += c.weight * c.censorship_awareness;
-            sum_turn += c.weight * c.turnout;
-            sum_weight += c.weight;
+        for r in 0..NREGIONS {
+            let w = reg_aggs[r].population;
+            sum_weight += w;
+            sum_trust += w * reg_aggs[r].approval;
+            sum_press += w * reg_aggs[r].press_trust;
+            sum_anger += w * reg_aggs[r].anger;
+            sum_cens += w * reg_aggs[r].censorship_awareness;
+            sum_turn += w * reg_aggs[r].turnout;
         }
         let denom = sum_weight.max(1e-6);
         let trust = sum_trust / denom;
@@ -1319,7 +1363,19 @@ impl Simulation {
         // (campaign days update daily in campaign_step; election day updates on the night).
         if !campaign && day % 7 == 0 {
             let shares = support_shares(&self.citizens, &self.parties);
-            update_support(&mut self.parties, &shares);
+            // Published polls carry a little sampling/house-effect noise around the true
+            // standing, as real polls do (the support model itself is unchanged).
+            let mut noisy = shares;
+            let mut poll_rng = self.rng.derive(7000 + day as u64);
+            let mut sum = 0.0f32;
+            for p in 0..NPARTIES {
+                noisy[p] = (noisy[p] + 0.0065 * poll_rng.gauss()).max(0.004);
+                sum += noisy[p];
+            }
+            for x in noisy.iter_mut() {
+                *x /= sum.max(1e-6);
+            }
+            update_support(&mut self.parties, &noisy);
         }
         if let Some(g) = self.govt.as_mut() {
             g.approval = (trust * 100.0).clamp(0.0, 100.0);
@@ -1418,6 +1474,50 @@ impl Simulation {
             self.democracy,
             self.press_freedom,
             self.unrest
+        ));
+        self.economy_log.push(format!(
+            "{{\"day\":{},\"growth\":{:.4},\"inflation\":{:.4},\"unemployment\":{:.4},\"debt\":{:.4},\"confidence\":{:.4},\"gdp\":{:.1},\"gdp_pc\":{:.0}}}",
+            day,
+            self.economy.growth * 100.0,
+            self.economy.inflation * 100.0,
+            self.economy.unemployment * 100.0,
+            self.economy.debt * 100.0,
+            self.economy.confidence * 100.0,
+            self.economy.gdp,
+            self.economy.gdp * 1_000_000.0 / 380_000.0
+        ));
+        let arr = |vals: [f32; NREGIONS]| {
+            vals.iter().map(|v| format!("{:.2}", v)).collect::<Vec<_>>().join(",")
+        };
+        let mut ap = [0.0f32; NREGIONS];
+        let mut ec = [0.0f32; NREGIONS];
+        let mut pr = [0.0f32; NREGIONS];
+        let mut ang = [0.0f32; NREGIONS];
+        let mut tu = [0.0f32; NREGIONS];
+        let mut ce = [0.0f32; NREGIONS];
+        for r in 0..NREGIONS {
+            ap[r] = reg_aggs[r].approval * 100.0;
+            ec[r] = reg_aggs[r].econ_perception * 100.0;
+            pr[r] = reg_aggs[r].press_trust * 100.0;
+            ang[r] = reg_aggs[r].anger * 100.0;
+            tu[r] = reg_aggs[r].turnout * 100.0;
+            ce[r] = reg_aggs[r].censorship_awareness * 100.0;
+        }
+        self.regions_log.push(format!(
+            "{{\"day\":{},\"approval\":[{}],\"econ\":[{}],\"press\":[{}],\"anger\":[{}],\"turnout\":[{}],\"cens\":[{}],\"top_issue\":[{},{},{},{},{},{}]}}",
+            day,
+            arr(ap),
+            arr(ec),
+            arr(pr),
+            arr(ang),
+            arr(tu),
+            arr(ce),
+            reg_aggs[0].top_issue,
+            reg_aggs[1].top_issue,
+            reg_aggs[2].top_issue,
+            reg_aggs[3].top_issue,
+            reg_aggs[4].top_issue,
+            reg_aggs[5].top_issue
         ));
         // 6. Journal.
         let wd = WEEKDAYS[(crate::world::weekday(day) as usize) % 7];

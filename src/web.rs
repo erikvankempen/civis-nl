@@ -67,8 +67,16 @@ fn handle(stream: &mut TcpStream, run_dir: &PathBuf) -> std::io::Result<()> {
             None => (404, "text/plain", "no data yet".to_string()),
         },
         "/api/politics" => match read_file(&run_dir.join("politics.jsonl")) {
-            Some(s) => (200, "application/x-ndjson", s),
-            None => (404, "text/plain", "no data yet".to_string()),
+            Some(body) => (200, "application/json", body),
+            None => (404, "text/plain", "politics log not written yet".to_string()),
+        },
+        "/api/economy" => match read_file(&run_dir.join("economy.jsonl")) {
+            Some(body) => (200, "application/json", body),
+            None => (404, "text/plain", "economy log not written yet".to_string()),
+        },
+        "/api/regions-history" => match read_file(&run_dir.join("regions.jsonl")) {
+            Some(body) => (200, "application/json", body),
+            None => (404, "text/plain", "regional log not written yet".to_string()),
         },
         "/api/events" => match read_file(&run_dir.join("events.jsonl")) {
             Some(s) => (200, "application/x-ndjson", s),
@@ -195,6 +203,11 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Time
 header{border-bottom:3px double var(--ink);text-align:center;padding:10px 0 12px}
 .mast{font-size:52px;letter-spacing:1px;font-weight:700;line-height:1.02;margin:0}
 .sub{font-family:system-ui,sans-serif;font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:.12em;text-transform:uppercase}
+nav.tabs{display:flex;justify-content:center;gap:6px;margin:14px 0 4px;flex-wrap:wrap;font-family:system-ui,sans-serif}
+nav.tabs a{text-decoration:none;color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:8px 14px;border-bottom:3px solid transparent}
+nav.tabs a.active{color:var(--ink);border-bottom-color:var(--red);font-weight:700}
+nav.tabs a:hover{color:var(--ink)}
+section.tab[hidden]{display:none}
 .kicker{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin:16px 0 4px}
 .grid{display:grid;grid-template-columns:2fr 1fr;gap:28px;margin-top:18px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}.mast{font-size:36px}}
@@ -205,15 +218,18 @@ h1.lead{font-size:38px;line-height:1.08;margin:4px 0 8px}
 .pill{display:inline-block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--rule);padding:2px 8px;border-radius:99px;color:var(--muted);margin-right:6px}
 .card{border-top:2px solid var(--ink);padding-top:10px;margin-bottom:22px}
 .card h2{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 10px;color:var(--muted)}
+.card h3{font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px;color:var(--muted)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-family:system-ui,sans-serif}
 .stat{border:1px solid var(--rule);padding:8px 10px;background:rgba(255,255,255,.35)}
 .stat b{display:block;font-size:22px;font-family:Georgia,serif;font-weight:600}
 .stat span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stat.mini b{font-size:18px}
 .bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-family:system-ui,sans-serif;font-size:12px}
-.bar .nm{width:42px;font-weight:600}
+.bar .nm{width:42px;font-weight:600;flex:none}
+.bar .nm.wide{width:108px;font-weight:500;color:#3a342a}
 .bar .track{flex:1;height:12px;background:#e6ddcd}
-.bar .fill{height:12px}
-.bar .pc{width:46px;text-align:right;color:var(--muted)}
+.bar .fill{height:12px;display:block}
+.bar .pc{width:46px;text-align:right;color:var(--muted);flex:none}
 .info-btn{flex:none;border:1px solid var(--rule);background:transparent;color:var(--muted);width:20px;height:20px;padding:0;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .info-btn:hover,.info-btn:focus-visible{color:var(--red);border-color:var(--red);outline:none}
 .info-btn svg{width:14px;height:14px;display:block}
@@ -234,7 +250,9 @@ h1.lead{font-size:38px;line-height:1.08;margin:4px 0 8px}
 .news{list-style:none;padding:0;margin:0}
 .news b{font-size:16px}
 .news p{margin:2px 0 0;font-family:system-ui,sans-serif;font-size:13px;color:#3a342a}
-svg{width:100%;height:150px;display:block;background:rgba(255,255,255,.35);border:1px solid var(--rule)}
+svg{display:block}
+.spark{width:100%;height:78px;background:rgba(255,255,255,.35);border:1px solid var(--rule);margin:4px 0}
+.spark.small{height:56px}
 .edition{border-top:3px double var(--ink);margin-top:28px;padding-top:16px}
 .edition h1{font-size:42px;text-align:center;letter-spacing:1px;margin:0 0 4px}
 .edition h2{text-align:center;font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 16px}
@@ -243,6 +261,36 @@ svg{width:100%;height:150px;display:block;background:rgba(255,255,255,.35);borde
 .edition p{margin:10px 0}
 .edition hr{border:0;border-top:1px solid var(--rule);margin:18px 0}
 .blank{border:2px dashed var(--red);padding:14px;text-align:center;font-family:system-ui,sans-serif;font-size:13px;color:var(--red);margin:14px 0}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.kpi{border:1px solid var(--rule);padding:10px 12px;background:rgba(255,255,255,.35);font-family:system-ui,sans-serif}
+.kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.kpi-val{font-family:Georgia,serif;font-size:26px;font-weight:600;line-height:1.15;margin:2px 0}
+.kpi-val.huge{font-size:44px}
+.kpi-delta{font-size:12px;margin-bottom:4px}
+.up{color:#2e7d32}.down{color:#9b1c1c}.flat{color:var(--muted)}
+.big-row{display:flex;gap:20px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.big-row .grow{flex:1;min-width:220px}
+.poll-row{display:grid;grid-template-columns:48px 1fr 56px 62px 62px 44px;gap:6px;align-items:center;font-family:system-ui,sans-serif;font-size:12px;padding:5px 0;border-bottom:1px dotted var(--rule)}
+.poll-row.poll-head{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--rule)}
+.poll-row .party{font-weight:700;display:flex;align-items:center;gap:5px}
+.swatch{width:9px;height:9px;display:inline-block;border-radius:2px;flex:none}
+.poll-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.poll-bar .track{flex:1;height:11px;background:#e6ddcd;display:block}
+.poll-bar .fill{height:11px;display:block}
+.poll-bar .pp{width:42px;text-align:right;color:var(--ink);flex:none}
+.poll-row .col{text-align:right;font-variant-numeric:tabular-nums}
+.poll-row .col-note{font-size:10px;color:var(--muted);text-align:right}
+@media(max-width:640px){.poll-row{grid-template-columns:40px 1fr 46px 48px 48px 32px;font-size:11px;gap:4px}.poll-bar .pp{width:36px}}
+.reg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.reg-card{border-top:2px solid var(--ink);padding-top:10px}
+.reg-card h3{font-family:Georgia,serif;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink);margin:0 0 2px}
+.reg-kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;font-family:system-ui,sans-serif;margin:10px 0}
+.reg-kpis .stat{padding:6px 8px}
+.reg-kpis .stat b{font-size:18px}
+.reg-kpis .stat span{font-size:9px}
+.cmp-group{margin-bottom:12px}
+.cmp-group .bar .track{height:10px}
+.cmp-group .bar .fill{height:10px}
 .footer{font-family:system-ui,sans-serif;font-size:11px;color:var(--muted);margin-top:30px;text-align:center}
 </style>
 </head>
@@ -252,12 +300,25 @@ svg{width:100%;height:150px;display:block;background:rgba(255,255,255,.35);borde
   <div class="mast">The Civis Gazette</div>
   <div class="sub" id="sub">Live from the Republic of Civis</div>
 </header>
-<div id="app">
-  <div class="kicker">Loading the latest edition…</div>
-</div>
-<div class="edition" id="edition" style="display:none">
-  <div id="edition-body"></div>
-</div>
+<nav class="tabs" id="tabs">
+  <a href="#gazette" data-tab="gazette">Gazette</a>
+  <a href="#dashboard" data-tab="dashboard">Dashboard</a>
+  <a href="#regions" data-tab="regions">Regions</a>
+</nav>
+<section class="tab" id="tab-gazette">
+  <div id="app">
+    <div class="kicker">Loading the latest edition…</div>
+  </div>
+  <div class="edition" id="edition" style="display:none">
+    <div id="edition-body"></div>
+  </div>
+</section>
+<section class="tab" id="tab-dashboard" hidden>
+  <div id="dashboard-content"><div class="kicker">Loading the national dashboard…</div></div>
+</section>
+<section class="tab" id="tab-regions" hidden>
+  <div id="regions-content"><div class="kicker">Loading the regional view…</div></div>
+</section>
 <div class="footer">The Civis Gazette is simulated. Every citizen, party, headline and crisis is generated by the Civis model in Rust. Truth Desk is not shown.</div>
 </div>
 <div id="spectrum-modal" class="modal" hidden>
@@ -271,13 +332,25 @@ const COLORS={CDU:'#1f4e79',SDP:'#b22222',FL:'#2e7d8f',GA:'#2e7d32',PPR:'#6a1b9a
 const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function getState(){const r=await fetch('/api/state',{cache:'no-store'});return r.json();}
 async function getLines(u){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)return [];const t=await r.text();return t.split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean)}catch(e){return []}}
+function fmt(n,dec){return Number(n).toLocaleString(undefined,{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0});}
+function sparkVals(vals,color,small){
+  const data=vals.filter(v=>typeof v==='number'&&isFinite(v));
+  if(data.length===0)return '<div class="small">No history yet.</div>';
+  const d=data.slice(-365),W=320,H=small?60:80;
+  const mn=Math.min(...d),mx=Math.max(...d),span=(mx-mn)||1;
+  const pts=d.map((v,i)=>`${(i/Math.max(1,d.length-1)*W).toFixed(1)},${(H-6-((v-mn)/span)*(H-12)).toFixed(1)}`).join(' ');
+  return `<svg class="spark${small?' small':''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}"/></svg>`;
+}
+function deltaHtml(v,fmtFn){if(!isFinite(v))return '<span class="flat">—</span>';const cls=v>0.05?'up':(v<-0.05?'down':'flat');const s=v>0?'▲ +':(v<0?'▼ ':'')+'';return `<span class="${cls}">${v>0?'▲ +':v<0?'▼ ':'— '}${fmtFn(Math.abs(v))}</span>`;}
 function bars(parties){let out='';for(const p of parties){const pct=(p.poll*100);out+=`<div class="bar"><span class="nm">${esc(p.abbr)}</span><button class="info-btn" data-party="${esc(p.abbr)}" title="Where ${esc(p.abbr)} stands on the political spectrum" aria-label="Where ${esc(p.abbr)} stands on the political spectrum"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg></button><span class="track"><span class="fill" style="width:${Math.min(100,pct*2.5)}%;background:${COLORS[p.abbr]||'#555'}"></span></span><span class="pc">${pct.toFixed(1)}%</span></div>`;}return out;}
-function chart(rows,key,color,label){if(!rows.length)return '';const data=rows.slice(-120);const max=Math.max(...data.map(r=>r[key]),1),min=Math.min(...data.map(r=>r[key]),0);const w=600,h=150;const pts=data.map((r,i)=>`${(i/(Math.max(1,data.length-1))*w).toFixed(1)},${(h-((r[key]-min)/(max-min||1))*(h-16)-8).toFixed(1)}`).join(' ');return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}"/></svg><div class="small">${esc(label)} — range ${(min*100).toFixed(0)}–${(max*100).toFixed(0)}%</div>`;}
-async function render(){
-  const s=await getState();
-  window.__civisState=s;
+function activateTab(){
+  let name=(location.hash||'#gazette').replace('#','');
+  if(!['gazette','dashboard','regions'].includes(name))name='gazette';
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('active',a.dataset.tab===name));
+  document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
+}
+function renderGazette(s,politics,events){
   if(s.starting){document.getElementById('app').innerHTML='<div class="kicker">The first day is beginning in Crownburg…</div>';return;}
-  document.getElementById('sub').textContent=`${s.date} · edition no. ${s.edition_no} · Republic of Civis`;
   const gov=s.gov?`<b>${esc(s.gov.coalition.join('–'))}</b><div class="small">Prime Minister ${esc(s.gov.pm)} · ${s.gov.days} days in office · approval ${s.approval.toFixed(1)}%</div>`:`<b>Caretaker government</b><div class="small">No coalition; next election day ${s.next_election_day}</div>`;
   const headlines=(s.headlines||[]).map(h=>`<li><b>${esc(h.headline)}</b><p>${esc(h.section)} — ${esc(h.summary||'')}</p></li>`).join('');
   const cens=s.censored_today>0?`<div class="blank">A story was withheld from this edition.${s.blank?' A column is blank.':''}</div>`:'';
@@ -289,7 +362,7 @@ async function render(){
   <div class="grid">
     <div>
       <div class="card"><h2>In this edition</h2><ul class="news">${headlines}</ul></div>
-      <div class="card"><h2>Mood of the country</h2><div id="approval-chart"></div></div>
+      <div class="card"><h2>Approval trend</h2>${sparkVals(politics.map(r=>r.approval),'#9b1c1c',false)}<div class="small">Government approval, last ${Math.min(365,politics.length)} days${politics.length?` · range ${Math.min(...politics.map(r=>r.approval)).toFixed(0)}–${Math.max(...politics.map(r=>r.approval)).toFixed(0)}%`:''}</div></div>
       <div class="card"><h2>Recent wire</h2><ul class="news" id="feed"></ul></div>
     </div>
     <aside>
@@ -308,12 +381,130 @@ async function render(){
       <div class="card"><h2>Next election</h2><div class="small">Day ${s.next_election_day} · ${s.next_election_day>s.day?`${s.next_election_day-s.day} days to go`:'polling day'}</div></div>
     </aside>
   </div>`;
-  const op=await getLines('/api/opinion');
-  const chartEl=document.getElementById('approval-chart');
-  if(chartEl)chartEl.innerHTML=chart(op.map(r=>({day:r.day,approval:r.trust_gov})),'approval','#9b1c1c','Government trust');
-  const ev=await getLines('/api/events');
   const feed=document.getElementById('feed');
-  if(feed)feed.innerHTML=ev.slice(-10).reverse().map(e=>`<li><b>Day ${e.day} — ${esc(e.date)}</b><p>${esc(e.lead)}</p></li>`).join('');
+  if(feed)feed.innerHTML=events.slice(-10).reverse().map(e=>`<li><b>Day ${e.day} — ${esc(e.date)}</b><p>${esc(e.lead)}</p></li>`).join('');
+}
+function renderDashboard(s,politics,economy,elections,events){
+  if(s.starting)return;
+  const gov=s.gov?`<b>${esc(s.gov.coalition.join('–'))}</b> · PM ${esc(s.gov.pm)} · ${s.gov.days} days in office`:'Caretaker government — no coalition';
+  const apprVals=politics.map(r=>r.approval);
+  const lastApproval=apprVals.length?apprVals[apprVals.length-1]:s.approval;
+  const prevApproval=apprVals.length>1?apprVals[apprVals.length-2]:lastApproval;
+  const dp=lastApproval-prevApproval;
+  const appg=apprVals.length?`range ${Math.min(...apprVals.slice(-365)).toFixed(0)}–${Math.max(...apprVals.slice(-365)).toFixed(0)}% over last ${Math.min(365,apprVals.length)} days`:'history begins with the first day';
+  let html=`<div class="kicker">National dashboard · day ${s.day} · ${esc(s.date)}</div>
+  <div class="card"><h2>Government approval</h2>
+    <div class="big-row"><div class="grow"><div class="kpi-val huge">${s.approval.toFixed(1)}%</div><div class="small">${gov}</div></div>
+      <div class="stats" style="max-width:330px;flex:1">
+        <div class="stat mini"><b>${s.democracy.toFixed(0)}</b><span>Democracy</span></div>
+        <div class="stat mini"><b>${s.press_freedom.toFixed(0)}</b><span>Press freedom</span></div>
+        <div class="stat mini"><b>${(s.unrest*100).toFixed(0)}%</b><span>Unrest</span></div>
+        <div class="stat mini"><b>${s.press.trust.toFixed(2)}</b><span>Press trust</span></div>
+      </div>
+    </div>
+    ${sparkVals(apprVals,'#9b1c1c',false)}
+    <div class="small">Change vs previous day: ${deltaHtml(dp,v=>v.toFixed(1)+' pp')} · ${appg}</div>
+  </div>`;
+  const defs=[
+    {key:'growth',label:'Growth',suffix:'%',color:'#2e7d32',dec:1,unit:'pp'},
+    {key:'inflation',label:'Inflation',suffix:'%',color:'#9b1c1c',dec:1,unit:'pp'},
+    {key:'unemployment',label:'Unemployment',suffix:'%',color:'#9b1c1c',dec:1,unit:'pp'},
+    {key:'debt',label:'Public debt',suffix:'% of GDP',color:'#6b6255',dec:0,unit:'pp'},
+    {key:'confidence',label:'Economic confidence',suffix:'',color:'#1f4e79',dec:0,unit:'pts'},
+    {key:'gdp_pc',label:'GDP per capita',suffix:' guilders',color:'#b8860b',dec:0,unit:'guilders'}
+  ];
+  let ecoHtml='';
+  for(const d of defs){
+    const vals=economy.map(r=>r[d.key]).filter(v=>typeof v==='number');
+    let cur=vals.length?vals[vals.length-1]:null, prev=vals.length>1?vals[vals.length-2]:cur;
+    if(cur===null){const e=s.economy; if(d.key==='growth')cur=e.growth*100; else if(d.key==='inflation')cur=e.inflation*100; else if(d.key==='unemployment')cur=e.unemployment*100; else if(d.key==='debt')cur=e.debt*100; else if(d.key==='confidence')cur=e.confidence*100; else cur=e.gdp_pc; prev=cur;}
+    const dv=(cur-prev);
+    const valTxt=fmt(cur,d.dec)+d.suffix;
+    const dTxt=d.unit==='guilders'?fmt(dv,0)+'':fmt(Math.abs(dv),1)+' '+d.unit;
+    const dHtml=dv>0.05?`<span class="up">▲ +${dTxt}</span>`:dv<-0.05?`<span class="down">▼ ${dTxt}</span>`:'<span class="flat">—</span>';
+    const range=vals.length?`range ${fmt(Math.min(...vals),d.dec)}–${fmt(Math.max(...vals),d.dec)}${d.suffix} over ${Math.min(365,vals.length)} days`:'history begins with the first day';
+    ecoHtml+=`<div class="kpi"><div class="kpi-label">${d.label}</div><div class="kpi-val">${valTxt}</div><div class="kpi-delta">${dHtml} <span class="small">vs previous day</span></div>${sparkVals(vals,d.color,true)}<div class="small">${range}</div></div>`;
+  }
+  html+=`<div class="card"><h2>Economic KPIs</h2><div class="kpi-grid">${ecoHtml}</div>
+    <div class="small" style="margin-top:8px">Daily values. Growth, inflation and unemployment are annualised rates; debt is % of GDP; confidence is a 0–100 index; GDP per capita is in guilders per person per year (380,000 residents).</div></div>`;
+  const sorted=[...s.parties].sort((a,b)=>b.poll-a.poll);
+  const lastEl=[...elections].reverse().find(e=>Array.isArray(e.votes)&&e.votes.length);
+  let polls=`<div class="small" style="margin-bottom:8px">${lastEl?`Comparison base: last national election on day ${lastEl.day} (turnout ${(lastEl.turnout*100).toFixed(1)}%)`:'No national election yet — election column shows the initial standing'}</div>`;
+  polls+=`<div class="poll-row poll-head"><span>Party</span><span>Poll</span><span class="col">Δ poll</span><span class="col">Election</span><span class="col">Δ elec</span><span class="col">Seats</span></div>`;
+  for(const p of sorted){
+    const poll=p.poll*100,prev=p.last_poll*100,el=p.election_share;
+    const dpoll=poll-prev, delec=poll-el;
+    const dcls=v=>v>0.05?'up':(v<-0.05?'down':'flat');
+    polls+=`<div class="poll-row"><span class="party"><span class="swatch" style="background:${COLORS[p.abbr]||'#555'}"></span>${esc(p.abbr)}</span>
+      <span class="poll-bar"><span class="track"><span class="fill" style="width:${Math.min(100,poll*2.5)}%;background:${COLORS[p.abbr]||'#555'}"></span></span><span class="pp">${poll.toFixed(1)}%</span></span>
+      <span class="col ${dcls(dpoll)}">${dpoll>0?'+':''}${dpoll.toFixed(1)}</span>
+      <span class="col">${el.toFixed(1)}%</span>
+      <span class="col ${dcls(delec)}">${delec>0?'+':''}${delec.toFixed(1)}</span>
+      <span class="col">${p.seats}</span></div>`;
+  }
+  polls+=`<div class="small" style="margin-top:8px">Δ poll is the change in percentage points since the previous weekly poll. Δ elec is the current poll minus the party's vote share at the last national election. Seats are the current Chamber seats.</div>`;
+  html+=`<div class="card" id="dash-polls"><h2>Polling results</h2>${polls}</div>`;
+  const feed=events.slice(-5).reverse().map(e=>`<li><b>Day ${e.day} — ${esc(e.date)}</b><p>${esc(e.lead)}</p></li>`).join('');
+  html+=`<div class="card"><h2>Latest front pages</h2><ul class="news">${feed}</ul></div>`;
+  document.getElementById('dashboard-content').innerHTML=html;
+}
+function renderRegions(s,hist){
+  if(s.starting)return;
+  const regs=s.regions||[];
+  if(!regs.length){document.getElementById('regions-content').innerHTML='<div class="kicker">No regional data yet.</div>';return;}
+  const metrics=[['approval','Approval','#9b1c1c'],['econ','Economic confidence','#1f4e79'],['press','Press trust','#2e7d8f'],['turnout','Turnout','#b8860b']];
+  let cmp='';
+  for(const [key,label,color] of metrics){
+    cmp+=`<div class="cmp-group"><h3>${label}</h3>`;
+    for(const r of regs){
+      cmp+=`<div class="bar"><span class="nm wide">${esc(r.name)}</span><span class="track"><span class="fill" style="width:${Math.max(0,Math.min(100,r[key]))}%;background:${color}"></span></span><span class="pc">${r[key].toFixed(1)}%</span></div>`;
+    }
+    cmp+='</div>';
+  }
+  let cards='';
+  regs.forEach((r,i)=>{
+    const apprVals=hist.map(h=>h.approval?.[i]).filter(v=>typeof v==='number');
+    const econVals=hist.map(h=>h.econ?.[i]).filter(v=>typeof v==='number');
+    const total=(r.council||[]).reduce((a,b)=>a+b,0)||1;
+    let council='';
+    (r.council||[]).forEach((seats,pi)=>{
+      const p=s.parties.find(q=>q.id===pi)||s.parties[pi];
+      const abbr=p?p.abbr:('P'+pi);
+      if(seats>0)council+=`<div class="bar"><span class="nm">${esc(abbr)}</span><span class="track"><span class="fill" style="width:${(seats/total*100).toFixed(1)}%;background:${COLORS[abbr]||'#555'}"></span></span><span class="pc">${seats}</span></div>`;
+    });
+    cards+=`<div class="reg-card"><h3>${esc(r.name)}</h3>
+      <div class="small">Population ${Math.round(r.population).toLocaleString()} · Top concern: <b>${esc(r.top_issue)}</b></div>
+      <div class="reg-kpis">
+        <div class="stat"><b>${r.approval.toFixed(1)}%</b><span>Approval</span></div>
+        <div class="stat"><b>${r.econ.toFixed(1)}%</b><span>Econ confidence</span></div>
+        <div class="stat"><b>${r.press.toFixed(1)}%</b><span>Press trust</span></div>
+        <div class="stat"><b>${r.anger.toFixed(1)}%</b><span>Anger</span></div>
+        <div class="stat"><b>${r.turnout.toFixed(1)}%</b><span>Turnout intent</span></div>
+        <div class="stat"><b>${r.cens.toFixed(1)}%</b><span>Censorship aware</span></div>
+      </div>
+      <div class="small">Approval trend</div>${sparkVals(apprVals,'#9b1c1c',true)}
+      <div class="small">Economic confidence trend</div>${sparkVals(econVals,'#1f4e79',true)}
+      <div class="small" style="margin-top:8px">Regional council seats</div>${council}
+    </div>`;
+  });
+  document.getElementById('regions-content').innerHTML=`
+    <div class="kicker">Regional view · day ${s.day} · ${esc(s.date)}</div>
+    <div class="card"><h2>Regional comparison</h2>${cmp}
+      <div class="small">All figures are citizen-weighted averages from the regional population; turnout intent is the share expecting to vote; council seats come from the last regional election and determine the Senate.</div>
+    </div>
+    <div class="reg-grid">${cards}</div>`;
+}
+async function render(){
+  const s=await getState();
+  window.__civisState=s;
+  if(s.starting){renderGazette(s,[],[]);return;}
+  document.getElementById('sub').textContent=`${s.date} · edition no. ${s.edition_no} · Republic of Civis`;
+  const [politics,economy,events,elections,regHist]=await Promise.all([
+    getLines('/api/politics'),getLines('/api/economy'),getLines('/api/events'),getLines('/api/elections'),getLines('/api/regions-history')
+  ]);
+  renderGazette(s,politics,events);
+  renderDashboard(s,politics,economy,elections,events);
+  renderRegions(s,regHist);
   try{const r=await fetch('/api/edition',{cache:'no-store'});if(r.ok){const html=await r.text();document.getElementById('edition-body').innerHTML=html;document.getElementById('edition').style.display='block';}}catch(e){}
 }
 function econWords(v){if(v<-0.35)return 'Left';if(v<-0.12)return 'Centre-left';if(v<=0.12)return 'Centre';if(v<=0.35)return 'Centre-right';return 'Right';}
@@ -364,7 +555,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#modal-close')||e.target.id==='spectrum-modal'){closeSpectrum();}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSpectrum();});
+window.addEventListener('hashchange',activateTab);
+activateTab();
 render();setInterval(render,8000);
 </script>
 </body>
-</html>"##;
+</html>
+"##;

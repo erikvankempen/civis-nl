@@ -248,6 +248,80 @@ pub fn regional_shares(citizens: &[Citizen]) -> [[f32; NPARTIES]; NREGIONS] {
     out
 }
 
+#[derive(Clone, Copy)]
+pub struct RegionAggregate {
+    pub population: f32,
+    pub approval: f32,
+    pub econ_perception: f32,
+    pub press_trust: f32,
+    pub anger: f32,
+    pub censorship_awareness: f32,
+    pub turnout: f32,
+    pub top_issue: usize,
+    pub top_issue_score: f32,
+}
+
+/// Regional KPI aggregates from the weighted citizens, one pass.
+pub fn region_aggregates(citizens: &[Citizen]) -> [RegionAggregate; NREGIONS] {
+    let mut weight = [0.0f32; NREGIONS];
+    let mut trust = [0.0f32; NREGIONS];
+    let mut econ = [0.0f32; NREGIONS];
+    let mut press = [0.0f32; NREGIONS];
+    let mut anger = [0.0f32; NREGIONS];
+    let mut cens = [0.0f32; NREGIONS];
+    let mut turnout = [0.0f32; NREGIONS];
+    let mut sal = [[0.0f32; NISSUES]; NREGIONS];
+    for c in citizens {
+        let r = c.region as usize;
+        let w = c.weight;
+        weight[r] += w;
+        trust[r] += w * c.trust_gov;
+        econ[r] += w * c.econ_perception;
+        press[r] += w * c.trust_press;
+        anger[r] += w * c.anger;
+        cens[r] += w * c.censorship_awareness;
+        turnout[r] += w * c.turnout;
+        for t in 0..NISSUES {
+            sal[r][t] += w * c.salience[t];
+        }
+    }
+    let mut out = [RegionAggregate {
+        population: 0.0,
+        approval: 0.0,
+        econ_perception: 0.0,
+        press_trust: 0.0,
+        anger: 0.0,
+        censorship_awareness: 0.0,
+        turnout: 0.0,
+        top_issue: 0,
+        top_issue_score: 0.0,
+    }; NREGIONS];
+    for r in 0..NREGIONS {
+        let w = weight[r].max(1e-6);
+        let mut top = 0usize;
+        let mut top_score = f32::NEG_INFINITY;
+        for t in 0..NISSUES {
+            let s = sal[r][t] / w;
+            if s > top_score {
+                top_score = s;
+                top = t;
+            }
+        }
+        out[r] = RegionAggregate {
+            population: weight[r],
+            approval: trust[r] / w,
+            econ_perception: econ[r] / w,
+            press_trust: press[r] / w,
+            anger: anger[r] / w,
+            censorship_awareness: cens[r] / w,
+            turnout: turnout[r] / w,
+            top_issue: top,
+            top_issue_score: top_score,
+        };
+    }
+    out
+}
+
 /// Mean government trust per region in one pass.
 pub fn region_trusts(citizens: &[Citizen]) -> [f32; NREGIONS] {
     let mut num = [0.0f32; NREGIONS];

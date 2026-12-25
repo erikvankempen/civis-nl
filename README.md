@@ -85,11 +85,21 @@ cargo run --release -- serve --out runs/seed2027 --port 8787 --bind 127.0.0.1
 cargo run --release -- live --out runs/live --port 8787 --bind 127.0.0.1 --day-seconds 60
 ```
 
-The web app is a newspaper front page (vanilla HTML/CSS/JS served by a std-only HTTP server):
-the current edition, lead story, latest headlines, party poll bars with info icons that open a
-political-compass dialog for each party, coalition and approval, economy and democracy
-indicators, a trust chart from the history and a recent-news feed. It refreshes every 8 seconds
-and has no external dependencies.
+The web app is a newspaper front page plus data sections (vanilla HTML/CSS/JS served by a
+std-only HTTP server), with hash-routed tabs:
+- **Gazette:** the current edition, lead story, latest headlines, approval trend, party
+  poll bars with info icons that open a political-compass dialog, coalition, economy,
+  democracy and press indicators, and a recent-wire feed.
+- **Dashboard:** government approval with history chart, six economic KPI cards with
+  sparklines (growth, inflation, unemployment, debt, confidence, GDP per capita), polling
+  results compared with the previous poll and the last election result, and recent front pages.
+- **Regions:** regional comparison bars and six regional cards (population, approval,
+  economic confidence, press trust, anger, turnout intent, censorship awareness, top
+  concern, approval/confidence trends and regional council composition).
+
+New endpoints: `/api/economy` (daily economy log: `economy.jsonl`) and
+`/api/regions-history` (daily regional series: `regions.jsonl`). It refreshes every 8
+seconds and has no external dependencies.
 
 Live deployment: `civis.service` on N-1 (`/opt/civis/bin/civis live --out /var/lib/civis/run
 --bind 100.91.140.74 --port 8787 --day-seconds 8.571428571` — one simulated week per minute),
