@@ -349,7 +349,7 @@ crate's `Mlp`.
 | **P4 World calibration** | scenario seed 2026-12-25 (parties, seats, cabinet, provinces, positions); population weights; economic rules refit; golden state test | 60-day smoke run on seed passes invariants; seed values match sources | 1 d |
 | **P5 Pretraining** | train EconomyNet, AgendaNet, CohortOpinionNets, PartyFocusPrior, EditorPrior; manifests; backtests 2023/2025; iterate until gates | all model gates met on 2025/2026 holdout; checkpoints + report committed | 3 d |
 | **P6 Integration & validation** | load checkpoints in sim; residual economy hook; ablations; 365-day multi-seed runs; 2025 election in-sim replay; dashboard/province relabel; deploy `civis-nl.flugbahn.space` | simulation gates met; live site shows NL seed; ablation table in report | 2 d |
-| **P7 Control centre** | reset to seed; directive queue (`POST /api/control`): topic × direction × province scope × duration; government-decision bills; province-specific topic sensitivity; forward-generated headlines/threads; control-centre UI tab | reset reproduces day-0 state bit-for-bit; a provincial migration or recession directive visibly moves salience, news mix and regional KPIs within 30 days while national invariants hold; 365-day runs still pass gates | 1.5 d |
+| **P7 Control centre + two chambers** | reset to seed; directive queue (`POST /api/control`): topic × direction × province scope × duration; government-decision bills; province-specific topic sensitivity; forward-generated headlines/threads rewritten to the directives; control-centre UI tab; distinct Tweede Kamer and Eerste Kamer (separate state blocks, roles, delayed Senate review, novelle path, two clocks) | reset reproduces day-0 state bit-for-bit; a provincial migration or recession directive visibly moves salience, news mix and regional KPIs within 30 days while national invariants hold; House 150 / Senate 75 shown separately with the Senate able to reject a House-passed bill; 365-day runs still pass gates | 2 d |
 | **P8 Docs & refresh** | README-NL, `docs/nl-calibration.md`, licence table, quarterly refresh script + cron doc | docs complete; refresh dry-run passes | 0.5 d |
 
 Total ≈ 11–12 working days / ~2–3 weeks at Erik's pace. First review point after P1
@@ -541,6 +541,41 @@ replayed from the old corpus when a directive touches that world:
    (hand-curated, documented) not fitted to data.
 4. Pressure strength/duration: strength 1–3 (default 2), duration default 120 d; clicking
    again extends.
+
+
+### 11.7 Two chambers — Tweede Kamer and Eerste Kamer kept distinct
+
+The Dutch parliament is bicameral and the two chambers are politically different; the sim
+and the page must show and use them as separate institutions, not one "parliament" number.
+
+- **State contract and UI**: `/api/state` carries separate blocks — `chamber` (Tweede Kamer:
+  150 seats, majority 76, elected directly at the last House election, term 4 years) and
+  `senate` (Eerste Kamer: 75 seats, majority 38, composed from the twelve Provinciale Staten
+  after the provincial midterms, staggered/sticky). A dashboard panel shows two seat bars
+  with party colours and the cabinet's support in each (e.g. "House 66/150 — Senate 27/75");
+  the Regions tab keeps the provincial councils and shows the stemwaarde chain that elects
+  senators. The Gazette masthead line names which chamber is sitting.
+- **Distinct roles**: the House initiates and amends every bill, passes the budget, questions
+  ministers and alone carries censure/confidence (the existing `censure_days` path).
+  The Senate cannot initiate or amend: it receives a bill only after the House has passed it,
+  debates it (public committee report, minister's hearing) and approves or rejects it as a
+  whole (suspensive veto). Senators follow their provincial parties and regional constituencies
+  more loosely than MPs and are not bound by the coalition agreement — already modelled by the
+  lower whip and noise in `vote_senate`; the plan makes that explicit and adds a scheduled
+  Senate review step (bill enters a review queue for 10–14 days before the Senate vote, with
+  Senate committee and public hearing stories) so the two votes are visibly separate events.
+- **Political consequences**: bills have a `House result` and a `Senate result`; a Senate
+  rejection produces a "novelle" path — the cabinet may file an amended bill or drop the
+  proposal (logged, with approval and press effects), distinct from a House defeat. Both
+  outcomes have their own story templates (House vote story and Senate veto story) and the
+  control-centre government decisions pass through the same pipeline, so the user sees the
+  Senate block a House-approved bill. The Senate's composition only changes at provincial
+  midterms (existing `midterm_day`), so a House election can change the government while the
+  Senate remains the old one — the classic Dutch deadlock — and the page shows both clocks
+  (next House election, next provincial/Senate election).
+- **Tests**: state.json asserts chamber seats sum 150 and senate 75 with separate arrays and
+  majorities; a bill can be House-approved and Senate-rejected and logs both separately;
+  midterms change senate seats and not chamber seats; UI test for the two chamber bars.
 
 
 ---
