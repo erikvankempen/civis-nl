@@ -2738,7 +2738,7 @@ impl Simulation {
                     .collect::<Vec<_>>()
                     .join(",");
                 format!(
-                    "{{\"day\":{},\"date\":\"{}\",\"headline\":\"{}\",\"source\":\"{}\",\"topic\":\"{}\",\"direction\":\"{}\",\"region\":\"{}\",\"tone\":{:.2},\"kpi\":{{\"approval_pp\":{:.2},\"trust_gov_pp\":{:.2},\"trust_press_pp\":{:.2},\"anger_pp\":{:.2},\"unrest_pp\":{:.2},\"turnout_pp\":{:.2},\"press_freedom\":{:.2},\"democracy\":{:.2},\"subscribers\":{:.0},\"confidence_pp\":{:.2},\"growth_pp\":{:.2},\"unemployment_pp\":{:.2}}},\"movers\":[{}]}}",
+                    "{{\"day\":{},\"date\":\"{}\",\"headline\":\"{}\",\"source\":\"{}\",\"topic\":\"{}\",\"direction\":\"{}\",\"region\":\"{}\",\"tone\":{:.2},\"kpi\":{{\"approval_pp\":{:.2},\"trust_gov_pp\":{:.2},\"trust_press_pp\":{:.2},\"anger_pp\":{:.2},\"unrest_pp\":{:.2},\"turnout_pp\":{:.2},\"press_freedom\":{:.3},\"democracy\":{:.3},\"subscribers\":{:.0},\"confidence_pp\":{:.2},\"growth_pp\":{:.2},\"unemployment_pp\":{:.2}}},\"movers\":[{}]}}",
                     e.day,
                     e.date,
                     esc(&e.headline),

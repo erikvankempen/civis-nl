@@ -540,8 +540,8 @@ function activateTab(){
   document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('active',a.dataset.tab===name));
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
-function effNum(v,dec){const n=Number(v)||0;return (n>0?'+':'')+n.toFixed(dec||2);}
-function effCls(v){return Number(v)>0.005?' pos':(Number(v)<-0.005?' neg':'');}
+function effNum(v,dec){const n=Number(v)||0;const d=dec||2;if(d===2&&n!==0&&Math.abs(n)<0.005)return (n>0?'+':'')+n.toFixed(3);return (n>0?'+':'')+n.toFixed(d);}
+function effCls(v){return Number(v)>0.0005?' pos':(Number(v)<-0.0005?' neg':'');}
 function effKpis(e){
   const k=e.kpi||{};
   const parts=[['Approval',k.approval_pp],['Trust gov',k.trust_gov_pp],['Trust press',k.trust_press_pp],['Anger',k.anger_pp],['Unrest',k.unrest_pp],['Turnout',k.turnout_pp],['Confidence',k.confidence_pp],['Growth',k.growth_pp],['Unemployment',k.unemployment_pp]];
