@@ -2592,7 +2592,7 @@ impl Simulation {
     }
 
     fn llm_news_prompt(&self, day: u32) -> (String, String) {
-        let system = "Je bent de chef nieuwsredactie van De Civis Gazette, een Nederlandse kwaliteitskrant die de politieke werkelijkheid van een gesimuleerd Nederland (Civis-NL) verslaat. Schrijf uitsluitend in vloeiend Nederlands, in de stijl van een serieuze landelijke krant. Je krijgt de toestand van vandaag: regering, peilingen, economie, sentiment en actieve ontwikkelingen. Baseer elk bericht daarop en verzin geen cijfers of uitslagen die er niet staan. Gebruik de echte namen van partijleiders en de premier uit de toestand; verzin concrete burgers, woordvoerders en Kamerleden met nieuwe Nederlandse namen. Geen echte buitenlandse politici. Varieer onderwerp, invalshoek en toon: niet elk bericht is negatief; een enkele keer is er oprecht goed nieuws, een menselijk verhaal of een luchtige reportage. De teksten moeten nieuw zijn en niet lijken op de krant van gisteren. Geef ALLEEN geldige JSON terug: een array met precies het gevraagde aantal objecten, elk met de sleutels \"topic\" (getal), \"tone\" (getal -0.8 tot 0.6), \"direction\" (+1 = verslechtert, -1 = verbetert, 0 = gemengd), \"region\" (provincie-index 0-11 of -1 voor landelijk), \"headline\" (korte krantenkop zonder aanhalingstekens) en \"body\" (twee tot drie alinea's, gescheiden door \\n\\n, 60-140 woorden per alinea).";
+        let system = "Je bent de chef nieuwsredactie van De Civis Gazette, een Nederlandse kwaliteitskrant die de politieke werkelijkheid van een gesimuleerd Nederland (Civis-NL) verslaat. Schrijf uitsluitend in vloeiend Nederlands. Je krijgt de toestand van vandaag: regering, peilingen, economie, sentiment en actieve ontwikkelingen. Bedenk korte, concrete krantenkoppen die daarop aansluiten en verzin geen cijfers of uitslagen die er niet staan. Gebruik de echte namen van partijleiders en de premier uit de toestand; verzin burgers of Kamerleden met nieuwe Nederlandse namen. Geen echte buitenlandse politici. Varieer onderwerp, invalshoek en toon: niet elke kop is negatief; een enkele keer is er oprecht goed nieuws of een menselijk verhaal. De koppen moeten nieuw zijn en niet lijken op de krant van gisteren. Geef ALLEEN geldige JSON terug: een array met precies het gevraagde aantal objecten, elk met de sleutels \"topic\" (getal), \"tone\" (getal -0.8 tot 0.6), \"direction\" (+1 = verslechtert, -1 = verbetert, 0 = gemengd), \"region\" (provincie-index 0-11 of -1 voor landelijk) en \"headline\" (korte krantenkop zonder aanhalingstekens, maximaal 12 woorden). Geen artikeltekst, alleen koppen.";
         let mut u = String::new();
         u.push_str(&format!(
             "Toestand:\n{}\n",
@@ -2600,7 +2600,7 @@ impl Simulation {
         ));
         u.push_str("Onderwerpen (index: naam): 0 belastingen, 1 uitkeringen en sociale zekerheid, 2 zorg, 3 onderwijs, 4 pensioenen, 5 wonen, 6 migratie en asiel, 7 integratie, 8 klimaat en energie, 9 landbouw en platteland, 10 defensie en buitenland, 11 veiligheid en criminaliteit, 12 burgerlijke vrijheden, 13 bestuur en regio, 14 digitalisering en data, 15 infrastructuur.\nProvincies (index: naam): 0 Groningen, 1 Friesland, 2 Drenthe, 3 Flevoland, 4 Overijssel, 5 Gelderland, 6 Utrecht, 7 Noord-Holland, 8 Zuid-Holland, 9 Zeeland, 10 Noord-Brabant, 11 Limburg.\n");
         u.push_str(&format!(
-            "Schrijf {} nieuwe berichten voor de krant van morgen. Wissel onderwerpen af, ook als er actieve ontwikkelingen zijn; geef die wel ruim aandacht. Variatie-nonce: {}. Lever alleen de JSON-array.\n",
+            "Geef {} nieuwe koppen voor de krant van morgen (alleen koppen, geen tekst eronder). Wissel onderwerpen af, ook als er actieve ontwikkelingen zijn; geef die wel ruim aandacht. Variatie-nonce: {}. Lever alleen de JSON-array.\n",
             self.llm.stories, llm::nonce()
         ));
         (system.to_string(), u)
@@ -2843,7 +2843,7 @@ impl Simulation {
             let topic = topic.clamp(0, 15) as usize;
             let headline = llm::clean(it.str("headline").unwrap_or(""), 120);
             let body = llm::clean(it.str("body").unwrap_or(""), 1600);
-            if headline.len() < 12 || body.len() < 40 {
+            if headline.len() < 12 {
                 continue;
             }
             let hl_key = headline.to_lowercase();
@@ -2910,7 +2910,7 @@ impl Simulation {
         if !self.llm.configured() {
             return None;
         }
-        let system = "Je bent een Nederlandse wetgevingsjurist bij het ministerie van Justitie en Veiligheid. Bedenk een geloofwaardige Nederlandse wetsnaam voor een wetsvoorstel, in de stijl van 'Wet betaalbare huur' of 'Wijziging van de Wet op de zorgtoeslag'. Geef daarna een korte toelichting van maximaal 15 woorden, gescheiden door ' — '. Gebruik geen aanhalingstekens. Geef ALLEEN geldige JSON: {\"title\": \"Wet ... — toelichting\"}.";
+        let system = "Je bent een Nederlandse wetgevingsjurist bij het ministerie van Justitie en Veiligheid. Bedenk een geloofwaardige Nederlandse wetsnaam voor een wetsvoorstel, in de stijl van 'Wet betaalbare huur' of 'Wijziging van de Wet op de zorgtoeslag', maximaal 12 woorden. Geen toelichting, geen aanhalingstekens. Geef ALLEEN geldige JSON: {\"title\": \"Wet ...\"}.";
         let mut u = format!(
             "Onderwerp van het wetsvoorstel: {}. Huidige beleidswaarde {:.0}, beoogde waarde {:.0} op een schaal van 0-100 ({}).\n",
             ISSUES[bill.issue.min(15)],

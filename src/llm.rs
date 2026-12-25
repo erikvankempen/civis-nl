@@ -189,13 +189,20 @@ impl Settings {
         if !self.configured() {
             return Err("LLM not configured (enable it and set endpoint, key and model)".to_string());
         }
-        let payload = format!(
+        let base_payload = format!(
             "{{\"model\":\"{}\",\"temperature\":{:.2},\"max_tokens\":{},\"messages\":[{{\"role\":\"system\",\"content\":\"{}\"}},{{\"role\":\"user\",\"content\":\"{}\"}}]}}",
             json_escape(self.model.trim()),
             self.temperature,
             max_tokens,
             json_escape(system),
             json_escape(user)
+        );
+        // Low reasoning effort keeps reasoning models from burning thousands of tokens before
+        // answering. Providers that do not know the field are retried once without it.
+        let payload = base_payload.replacen(
+            "\"max_tokens\":",
+            "\"reasoning_effort\":\"low\",\"max_tokens\":",
+            1,
         );
         let url = self.chat_url();
         let auth = format!("Authorization: Bearer {}", self.api_key.trim());
@@ -219,36 +226,34 @@ impl Settings {
         }
         args.push("--data-binary".to_string());
         args.push("@-".to_string());
-        let mut child = Command::new("curl")
-            .args(&args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("cannot run curl: {e}"))?;
-        {
-            let Some(mut stdin) = child.stdin.take() else {
-                return Err("cannot open curl stdin".to_string());
-            };
-            stdin
-                .write_all(payload.as_bytes())
-                .map_err(|e| format!("cannot send request: {e}"))?;
-        }
-        let out = child
-            .wait_with_output()
-            .map_err(|e| format!("curl failed: {e}"))?;
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        let stderr = String::from_utf8_lossy(&out.stderr);
+        let out = run_curl(&args, &payload)?;
         if !out.status.success() {
-            let e = stderr.trim();
+            let e = String::from_utf8_lossy(&out.stderr);
+            let e = e.trim();
             return Err(format!(
                 "endpoint call failed ({}): {}",
                 out.status.code().unwrap_or(-1),
                 if e.is_empty() { "curl error" } else { e }
             ));
         }
-        let j = parse(stdout.trim())
-            .map_err(|e| format!("bad JSON from endpoint: {e}; body: {}", truncate(&stdout, 200)))?;
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let mut j = parse(stdout.trim()).map_err(|e| {
+            format!("bad JSON from endpoint: {e}; body: {}", truncate(&stdout, 200))
+        })?;
+        // If the provider rejects reasoning_effort, retry once without it.
+        if let Some(msg) = j
+            .get("error")
+            .and_then(|e| e.str("message").or_else(|| e.as_str()))
+        {
+            let low = msg.to_lowercase();
+            if low.contains("reasoning_effort") || low.contains("reasoning effort") || low.contains("unknown field") {
+                let out = run_curl(&args, &base_payload)?;
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                j = parse(stdout.trim()).map_err(|e| {
+                    format!("bad JSON from endpoint: {e}; body: {}", truncate(&stdout, 200))
+                })?;
+            }
+        }
         if let Some(msg) = j
             .get("error")
             .and_then(|e| e.str("message").or_else(|| e.as_str()))
@@ -293,6 +298,30 @@ fn session_header_for(url: &str, api_key: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+fn run_curl(
+    args: &[String],
+    payload: &str,
+) -> Result<std::process::Output, String> {
+    let mut child = Command::new("curl")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot run curl: {e}"))?;
+    {
+        let Some(mut stdin) = child.stdin.take() else {
+            return Err("cannot open curl stdin".to_string());
+        };
+        stdin
+            .write_all(payload.as_bytes())
+            .map_err(|e| format!("cannot send request: {e}"))?;
+    }
+    child
+        .wait_with_output()
+        .map_err(|e| format!("curl failed: {e}"))
 }
 
 fn valid_url(u: &str) -> bool {

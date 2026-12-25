@@ -122,3 +122,12 @@ LLM prompt now asks for `direction` (+1 worsens / −1 improves / 0 mixed) and `
 the prompt. LLM failures/timeouts unchanged (fallback to procedural; reasoning-friendly
 budgets: 15,000 tokens, 300 s news / 120 s bill, raised per operator request).
 
+### Titles only + low reasoning effort (follow-up)
+
+- News requests ask for **headlines only** (no article text): JSON array of
+  `{topic, tone, direction, region, headline}`. Stored stories have an empty body; the
+  Gazette prints the headline, and the structured overview shows metadata + KPI block.
+- Bill requests ask for the law title only (max 12 words, no explanation).
+- Every completion sends `"reasoning_effort": "low"`; if a provider rejects that field the
+  request is retried once without it. Planning for 15k tokens still applies as the ceiling.
+
