@@ -463,6 +463,8 @@ svg{display:block}
 .chamber-row .n{text-align:right;font-variant-numeric:tabular-nums}
 .chamber-head{font-family:Georgia,serif;font-size:18px;font-weight:600;margin:4px 0 2px}
 .bill-row{font-family:system-ui,sans-serif;font-size:12px;border-bottom:1px dotted var(--rule);padding:5px 0}
+.eff-day{margin-top:8px}
+.eff-dayhead{font-family:system-ui,sans-serif;font-size:13px;margin-bottom:3px}
 .eff-row{border-bottom:1px solid var(--rule);padding:7px 0}
 .eff-head{font-family:Georgia,serif;font-size:15px;font-weight:600;line-height:1.25}
 .eff-meta{margin:3px 0}
@@ -537,22 +539,29 @@ function activateTab(){
   document.querySelectorAll('section.tab').forEach(sec=>{sec.hidden=sec.id!=='tab-'+name;});
 }
 function effNum(v,dec){const n=Number(v)||0;return (n>0?'+':'')+n.toFixed(dec||2);}
+function effKpis(e){
+  const k=e.kpi||{};
+  const parts=[['Approval',k.approval_pp],['Trust gov',k.trust_gov_pp],['Trust press',k.trust_press_pp],['Anger',k.anger_pp],['Unrest',k.unrest_pp],['Turnout',k.turnout_pp],['Confidence',k.confidence_pp],['Growth',k.growth_pp],['Unemployment',k.unemployment_pp]];
+  const chips=parts.map(([n,v])=>`<span class="eff-chip"><span class="small">${n}</span>${effNum(v,2)}pp</span>`).join('');
+  return chips+`<span class="eff-chip"><span class="small">Subs</span>${effNum(k.subscribers,0)}</span><span class="eff-chip"><span class="small">Press free</span>${effNum(k.press_freedom,2)}</span><span class="eff-chip"><span class="small">Democracy</span>${effNum(k.democracy,2)}</span>`;
+}
+function effRows(list){
+  return list.map(e=>{
+    const mv=(e.movers||[]).map(m=>`<span class="eff-chip"><span class="small">${esc(m.party)}</span>${effNum(m.delta_pp,2)}pp</span>`).join('');
+    return `<div class="eff-row"><div class="eff-head">${esc(e.headline)}</div><div class="eff-meta"><span class="badge">${esc(e.topic)}</span><span class="badge">${esc(e.direction)}</span><span class="badge">${esc(e.region)}</span><span class="badge">${esc(e.source)}</span></div>${mv?`<div class="eff-chips">${mv}</div>`:''}</div>`;
+  }).join('');
+}
 function storyEffects(s){
   const list=s.news_effects||[];
   if(!list.length)return '';
-  const day=list[list.length-1].day;
-  const latest=list.filter(e=>e.day===day);
-  const row=e=>{
-    const k=e.kpi||{};
-    const parts=[['Approval',k.approval_pp],['Trust gov',k.trust_gov_pp],['Trust press',k.trust_press_pp],['Anger',k.anger_pp],['Unrest',k.unrest_pp],['Turnout',k.turnout_pp],['Confidence',k.confidence_pp],['Growth',k.growth_pp],['Unemployment',k.unemployment_pp]];
-    const chips=parts.map(([n,v])=>`<span class="eff-chip"><span class="small">${n}</span>${effNum(v,2)}pp</span>`).join('');
-    const extra=`<span class="eff-chip"><span class="small">Subs</span>${effNum(k.subscribers,0)}</span><span class="eff-chip"><span class="small">Press free</span>${effNum(k.press_freedom,2)}</span><span class="eff-chip"><span class="small">Democracy</span>${effNum(k.democracy,2)}</span>`;
-    const mv=(e.movers||[]).map(m=>`<span class="eff-chip"><span class="small">${esc(m.party)}</span>${effNum(m.delta_pp,2)}pp</span>`).join('');
-    return `<div class="eff-row"><div class="eff-head">${esc(e.headline)}</div><div class="eff-meta"><span class="badge">${esc(e.topic)}</span><span class="badge">${esc(e.direction)}</span><span class="badge">${esc(e.region)}</span><span class="badge">${esc(e.source)}</span></div><div class="eff-chips">${chips}${extra}${mv}</div></div>`;
-  };
   const days=[...new Set(list.map(e=>e.day))].sort((a,b)=>b-a);
-  const older=days.filter(d=>d!==day).slice(0,5).map(d=>`<details><summary class="small">Day ${d} — ${esc((list.find(e=>e.day===d)||{}).date||'')}</summary>${list.filter(e=>e.day===d).map(row).join('')}</details>`).join('');
-  return `<div class="card"><h2>Headline effects — structured overview</h2><div class="small">Day-over-day KPI change on the day each headline ran (association, not causation; shared by the edition's headlines). Source LLM = narrator-written.</div>${latest.map(row).join('')}${older}</div>`;
+  const dayBlock=d=>{
+    const es=list.filter(e=>e.day===d);
+    return `<div class="eff-day"><div class="eff-dayhead"><b>Day ${d}</b> <span class="small">${esc(es[0].date||'')} — KPI change for this day's edition (association, not causation)</span></div><div class="eff-chips" style="margin-bottom:4px">${effKpis(es[0])}</div>${effRows(es)}</div>`;
+  };
+  const latest=days[0];
+  const older=days.slice(1,6).map(d=>`<details><summary class="small">Day ${d} — ${esc((list.find(e=>e.day===d)||{}).date||'')}</summary>${dayBlock(d)}</details>`).join('');
+  return `<div class="card"><h2>Headline effects — structured overview</h2><div class="small">One KPI block per day (day-over-day change on the day the edition ran), then that day's headlines with topic, direction, region and source. Source LLM = narrator-written.</div>${dayBlock(latest)}${older}</div>`;
 }
 function renderGazette(s,politics,events){
   if(s.starting){document.getElementById('app').innerHTML='<div class="kicker">The first day is beginning in Den Haag…</div>';return;}
