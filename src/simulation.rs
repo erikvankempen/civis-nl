@@ -1522,18 +1522,20 @@ impl Simulation {
     /// Headline metadata without the article body; the body is generated only for the
     /// five stories the editor actually selects.
     fn corpus_story_bare(&self, h: &Headline) -> Story {
+        // A corpus row may name a party slot that no longer exists (the corpus is
+        // generated from a wider party set). Treat it as unattributed rather than
+        // storing an out-of-range index that panics later in serialization/effects.
+        let target = usize::try_from(h.target_party)
+            .ok()
+            .filter(|&p| p < self.parties.len());
         Story {
             topic: h.topic.min(15),
             section: section_static(&h.section),
             headline: h.text.clone(),
             body: String::new(),
             tone_gov: h.tone,
-            target_party: if h.target_party >= 0 {
-                Some(h.target_party as usize)
-            } else {
-                None
-            },
-            tone_target: if h.target_party >= 0 { h.tone * 0.3 } else { 0.0 },
+            target_party: target,
+            tone_target: if target.is_some() { h.tone * 0.3 } else { 0.0 },
             weight: h.weight,
             sensitive: h.cat == "Scandal" || h.tone < -0.5,
         }
